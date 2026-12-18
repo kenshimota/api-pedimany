@@ -9,6 +9,7 @@
 ## Project conventions
 
 - Stack: TypeScript API using Express and Sequelize with PostgreSQL.
+- Never use database `ENUM` types. Store types, statuses, and similar fixed values in lookup tables with their names.
 - No file may exceed 300 lines.
 - No function may exceed 100 lines; split its responsibilities if it does.
 - Every function must have JSDoc, except closures.
