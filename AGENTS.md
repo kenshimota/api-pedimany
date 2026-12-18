@@ -13,6 +13,7 @@
 - No function may exceed 100 lines; split its responsibilities if it does.
 - Every function must have JSDoc, except closures.
 - Format every edited `*.ts` file with Prettier. Only `*.ts` files are formatted; do not apply formatting to other file types.
+- Document functions reused across multiple project sections in the repository wiki, in addition to their inline JSDoc.
 
 ## Domain
 
@@ -23,7 +24,7 @@
 ## Agents and skills
 
 - Primary agent `product-manager`; subagents `developer`, `refactor`, `security-auditor` (defined in `.opencode/agents/`).
-- Skills in `.opencode/skills/`: `create-issue` (local issue history), `upload-issue` (publish with `gh`), `development-flow` (labels and PR lifecycle).
+- Skills in `.opencode/skills/`: `create-issue` (local issue history), `upload-issue` (publish with `gh`), `development-flow` (labels and PR lifecycle), `document-reusable-functions` (document widely reused functions in the repository wiki).
 
 ## Issue and development flow
 
