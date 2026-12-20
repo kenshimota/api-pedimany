@@ -5,8 +5,9 @@
 - Initial TypeScript API scaffold: Express, Sequelize, PostgreSQL, Sequelize CLI migrations/seeders, Prettier and tests.
 - Entry points: `src/app.ts` (Express app) and `src/server.ts` (startup and graceful shutdown).
 - Validated environment config in `src/config/env.ts`; `.env.example` documents required variables.
-- Versioned routes under `src/routes/v1/`, including `GET /api/v1/health`.
+- Versioned routes under `src/routes/v1/`, including `GET /api/v1/health` and client CRUD under `/api/v1/clients`.
 - Sequelize CLI config in `.sequelizerc` and `src/config/sequelize.cjs`; migrations/seeders live in `src/database/migrations` and `src/database/seeders`.
+- Client domain: migrations/models for `clients`, `user_clients` and minimal `stores` dependency (#7); base auth middleware fails closed until issue #6 provides real sessions.
 - Database dictionary and conventions in `docs/database.md`; `ENUM` usage is forbidden and checked by `npm run check:enums`.
 - Commands: `npm run dev`, `npm run build`, `npm start`, `npm run typecheck`, `npm test`, `npm run format`, `npm run format:check`, `npm run check:enums`, `npm run verify`, `npm run db:migrate`, `npm run db:migrate:undo`, `npm run db:seed`, `npm run db:seed:undo`.
 

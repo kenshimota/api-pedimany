@@ -1,8 +1,11 @@
 import type { Server } from 'node:http';
 import type { Sequelize } from 'sequelize';
 import { createApp } from './app';
+import { denyUnauthenticated } from './auth/actor';
+import { SequelizeClientRepository } from './clients/sequelize.client.repository';
 import { loadEnv } from './config/env';
 import { createSequelize } from './database/sequelize';
+import { defineModels } from './models';
 
 /**
  * Registers graceful shutdown handlers for termination signals.
@@ -54,10 +57,16 @@ async function logDatabaseConnectivity(sequelize: Sequelize): Promise<void> {
 async function startServer(): Promise<void> {
   const env = loadEnv();
   const sequelize = createSequelize(env);
+  const models = defineModels(sequelize);
+  const clientRepository = new SequelizeClientRepository(models);
   const app = createApp({
     env,
     checkDatabase: async () => {
       await sequelize.authenticate();
+    },
+    clients: {
+      repository: clientRepository,
+      authenticate: denyUnauthenticated,
     },
   });
 

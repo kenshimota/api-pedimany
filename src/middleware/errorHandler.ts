@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { HttpError } from '../errors/httpError';
 
 interface ErrorLike {
   status?: unknown;
@@ -116,6 +117,13 @@ export function errorHandler(
 ): void {
   if (res.headersSent) {
     next(error);
+    return;
+  }
+
+  if (error instanceof HttpError && error.status >= 400 && error.status <= 599) {
+    res.status(error.status).json({
+      error: { code: error.code, message: error.message },
+    });
     return;
   }
 

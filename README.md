@@ -38,6 +38,14 @@ API TypeScript con Express, Sequelize y PostgreSQL para agendar citas de manicur
 ## Endpoints iniciales
 
 - `GET /api/v1/health`: responde `200` con `{ "status": "ok", "database": "connected" }` cuando PostgreSQL responde; `503` con estado `degraded` y `database: "disconnected"` si no está disponible.
+- CRUD de clientas bajo `/api/v1/clients` (requiere autenticación; ver nota de seguridad):
+  - `POST /api/v1/clients`: crea una clienta en una tienda (`storeId`/`store_id`, `fullName`/`full_name`, `phone`, `email`, `notes`).
+  - `GET /api/v1/clients`: lista con filtros `storeId`/`store_id`, `search`/`q`, `active`, `page` y `pageSize`/`page_size`.
+  - `GET /api/v1/clients/:id`: detalle con vínculos `userLinks` (`id`, `userId`).
+  - `PATCH /api/v1/clients/:id`: actualiza nombre, teléfono, email o notas.
+  - `DELETE /api/v1/clients/:id`: baja lógica (`active: false`) conservando historial.
+- Las respuestas de error usan `{ "error": { "code", "message" } }`; los duplicados de teléfono/email en una tienda responden `409` con código específico.
+- **Autenticación base:** hasta el issue #6, el middleware de `/api/v1/clients` deniega todas las solicitudes con `401` (fail-closed); no se confía en cabeceras de identidad. La política base ya contempla `admin`, `manicurist` acotado a su tienda y `client` limitado a sus fichas vinculadas.
 
 ## Scripts
 
@@ -62,7 +70,9 @@ API TypeScript con Express, Sequelize y PostgreSQL para agendar citas de manicur
 - `src/database/`: instancia de Sequelize, migraciones y seeders.
 - `src/routes/v1/`: rutas versionadas bajo `/api/v1`.
 - `src/middleware/`: manejo seguro de errores y 404.
-- `src/models/`: modelos Sequelize (se añadirán en issues de dominio).
+- `src/clients/`: validación, política de alcance, servicio, repositorio Sequelize y rutas de clientas.
+- `src/auth/`: tipos de actor autenticado y middleware base fail-closed (se completa en #6).
+- `src/models/`: modelos Sequelize (`clients` y `user_clients`).
 - `docs/database.md`: diccionario de tablas y convenciones de base de datos.
 - `tests/`: pruebas automatizadas.
 
