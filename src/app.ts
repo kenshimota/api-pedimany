@@ -1,6 +1,7 @@
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
+import type { ClientsRouterDependencies } from './clients/client.routes';
 import { createCorsOptions } from './config/cors';
 import type { Env } from './config/env';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
@@ -12,16 +13,17 @@ const PAYLOAD_LIMIT = '100kb';
 export interface AppDependencies {
   env: Env;
   checkDatabase: DatabaseHealthCheck;
+  clients?: ClientsRouterDependencies;
 }
 
 /**
  * Builds the Express application with security middleware, versioned routes
  * and centralized error handling.
  *
- * @param dependencies - Application environment and database health check.
+ * @param dependencies - Application environment, health check and client routes dependencies.
  * @returns Configured Express application.
  */
-export function createApp({ env, checkDatabase }: AppDependencies): Express {
+export function createApp({ env, checkDatabase, clients }: AppDependencies): Express {
   const app = express();
 
   app.disable('x-powered-by');
@@ -29,7 +31,7 @@ export function createApp({ env, checkDatabase }: AppDependencies): Express {
   app.use(cors(createCorsOptions(env)));
   app.use(express.json({ limit: PAYLOAD_LIMIT }));
   app.use(express.urlencoded({ extended: false, limit: PAYLOAD_LIMIT }));
-  app.use('/api/v1', createV1Router(checkDatabase));
+  app.use('/api/v1', createV1Router(checkDatabase, clients));
   app.use(notFoundHandler);
   app.use(errorHandler);
 
