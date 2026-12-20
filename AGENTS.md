@@ -2,9 +2,13 @@
 
 ## Current state
 
-- This repository is currently an empty scaffold: the only tracked file is `README.md` (title only).
-- There are no manifests, build/test/lint configs, CI workflows, or application code yet; do not assume a language or toolchain.
-- When adding the initial stack, add the corresponding commands and structure here.
+- Initial TypeScript API scaffold: Express, Sequelize, PostgreSQL, Sequelize CLI migrations/seeders, Prettier and tests.
+- Entry points: `src/app.ts` (Express app) and `src/server.ts` (startup and graceful shutdown).
+- Validated environment config in `src/config/env.ts`; `.env.example` documents required variables.
+- Versioned routes under `src/routes/v1/`, including `GET /api/v1/health`.
+- Sequelize CLI config in `.sequelizerc` and `src/config/sequelize.cjs`; migrations/seeders live in `src/database/migrations` and `src/database/seeders`.
+- Database dictionary and conventions in `docs/database.md`; `ENUM` usage is forbidden and checked by `npm run check:enums`.
+- Commands: `npm run dev`, `npm run build`, `npm start`, `npm run typecheck`, `npm test`, `npm run format`, `npm run format:check`, `npm run check:enums`, `npm run verify`, `npm run db:migrate`, `npm run db:migrate:undo`, `npm run db:seed`, `npm run db:seed:undo`.
 
 ## Project conventions
 

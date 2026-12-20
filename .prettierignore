@@ -1,0 +1,6 @@
+*
+!*/
+!**/*.ts
+node_modules/
+dist/
+coverage/

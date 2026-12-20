@@ -1,0 +1,76 @@
+import type { Server } from 'node:http';
+import type { Sequelize } from 'sequelize';
+import { createApp } from './app';
+import { loadEnv } from './config/env';
+import { createSequelize } from './database/sequelize';
+
+/**
+ * Registers graceful shutdown handlers for termination signals.
+ *
+ * @param server - Running HTTP server.
+ * @param sequelize - Sequelize instance to close.
+ */
+function registerShutdownHandlers(server: Server, sequelize: Sequelize): void {
+  let shuttingDown = false;
+
+  const shutdown = (): void => {
+    if (shuttingDown) {
+      return;
+    }
+
+    shuttingDown = true;
+    server.close(() => {
+      void sequelize
+        .close()
+        .then(() => process.exit(0))
+        .catch(() => process.exit(1));
+    });
+  };
+
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
+}
+
+/**
+ * Attempts the initial database connection and logs its outcome without
+ * aborting server startup.
+ *
+ * @param sequelize - Sequelize instance to authenticate.
+ */
+async function logDatabaseConnectivity(sequelize: Sequelize): Promise<void> {
+  try {
+    await sequelize.authenticate();
+    console.log('PostgreSQL connection established');
+  } catch {
+    console.error('PostgreSQL is not reachable; /api/v1/health will report disconnected');
+  }
+}
+
+/**
+ * Validates configuration, creates the database client and starts the HTTP server.
+ *
+ * @returns Resolves once the server is listening.
+ */
+async function startServer(): Promise<void> {
+  const env = loadEnv();
+  const sequelize = createSequelize(env);
+  const app = createApp({
+    env,
+    checkDatabase: async () => {
+      await sequelize.authenticate();
+    },
+  });
+
+  const server = app.listen(env.port, () => {
+    console.log(`API listening on port ${env.port}`);
+  });
+
+  await logDatabaseConnectivity(sequelize);
+  registerShutdownHandlers(server, sequelize);
+}
+
+startServer().catch((error: unknown) => {
+  const message = error instanceof Error ? error.message : 'unknown error';
+  console.error(`Failed to start API: ${message}`);
+  process.exit(1);
+});
