@@ -1,0 +1,114 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+    tags:
+      - "*"
+  pull_request:
+    branches:
+      - main
+      - dev
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run verify
+
+  deploy:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: test
+    runs-on: contabo
+    concurrency:
+      group: deploy-pedimany-api
+      cancel-in-progress: false
+    env:
+      IMAGE: pedimany-api
+      CONTAINER: pedimany-api
+      NETWORK: strixcryptoapp
+      HOST_PORT: "3004"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate release tag
+        run: .opencode/skills/deploy-contabo/scripts/validate-tag.sh "${{ github.ref_name }}"
+
+      - name: Write environment file
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_SSL: ${{ secrets.DB_SSL }}
+          CORS_ORIGINS: ${{ secrets.CORS_ORIGINS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          {
+            printf 'PORT=%s\n' "3000"
+            printf 'NODE_ENV=%s\n' "production"
+            printf 'DB_HOST=%s\n' "${DB_HOST:-postgres-pedimany}"
+            printf 'DB_PORT=%s\n' "${DB_PORT:-5432}"
+            printf 'DB_NAME=%s\n' "${DB_NAME:-pedimany}"
+            printf 'DB_USER=%s\n' "${DB_USER:-pedimany}"
+            printf 'DB_PASSWORD=%s\n' "$DB_PASSWORD"
+            printf 'DB_SSL=%s\n' "${DB_SSL:-false}"
+            printf 'CORS_ORIGINS=%s\n' "${CORS_ORIGINS:-https://pedimany.strixcryptoapp.site}"
+          } > "$RUNNER_TEMP/pedimany.env"
+
+      - name: Build image and prepare database
+        run: |
+          set -euo pipefail
+          docker build \
+            --build-arg VERSION="${{ github.ref_name }}" \
+            -t "$IMAGE:${{ github.ref_name }}" \
+            -t "$IMAGE:latest" .
+          docker run --rm --env-file "$RUNNER_TEMP/pedimany.env" --network "$NETWORK" \
+            "$IMAGE:${{ github.ref_name }}" npm run db:create:if-missing
+          docker run --rm --env-file "$RUNNER_TEMP/pedimany.env" --network "$NETWORK" \
+            "$IMAGE:${{ github.ref_name }}" npm run db:migrate
+          docker run --rm --env-file "$RUNNER_TEMP/pedimany.env" --network "$NETWORK" \
+            "$IMAGE:${{ github.ref_name }}" npm run db:seed
+
+      - name: Recreate container
+        run: |
+          set -euo pipefail
+          docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+          docker run -d \
+            --name "$CONTAINER" \
+            --restart unless-stopped \
+            --env-file "$RUNNER_TEMP/pedimany.env" \
+            --network "$NETWORK" \
+            -p "127.0.0.1:${HOST_PORT}:3000" \
+            "$IMAGE:${{ github.ref_name }}"
+
+      - name: Healthcheck
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            if curl -fsS "http://127.0.0.1:${HOST_PORT}/api/v1/health"; then
+              echo "Deployment successful!"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs --tail 100 "$CONTAINER"
+          exit 1
+
+      - name: Remove environment file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/pedimany.env"

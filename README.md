@@ -88,7 +88,21 @@ API TypeScript con Express, Sequelize y PostgreSQL para agendar citas de manicur
 | `npm run check:enums`                       | Falla si detecta uso de `ENUM` en código o migraciones. |
 | `npm run verify`                            | Ejecuta typecheck, check de enums, formato, tests y build. |
 | `npm run db:migrate` / `npm run db:migrate:undo` | Aplica o revierte migraciones con Sequelize CLI. |
+| `npm run db:create:if-missing`              | Crea la base configurada si todavía no existe.      |
 | `npm run db:seed` / `npm run db:seed:undo`  | Ejecuta o revierte seeders con Sequelize CLI.       |
+
+## Pipeline de despliegue
+
+El workflow `.github/workflows/ci.yml` ejecuta `npm run verify` en cada pull request y push a `dev`/`main`, y despliega al publicar un tag con formato `X.Y.Z` donde cada componente va de `0` a `99` (por ejemplo `0.0.1`; sin prefijo `v` ni sufijos). El skill `.opencode/skills/deploy-contabo/SKILL.md` documenta el flujo y sus scripts calculan la siguiente versión con acarreo.
+
+El job `deploy` corre en el runner self-hosted con label `contabo`, construye la imagen `pedimany-api:X.Y.Z` (y `:latest`), prepara la base (`db:create:if-missing`, `db:migrate` y `db:seed`), recrea el contenedor `pedimany-api` en la red `strixcryptoapp` escuchando en `127.0.0.1:3004` y verifica `GET /api/v1/health`.
+
+Secretos requeridos en GitHub (Settings > Secrets and variables > Actions):
+
+- `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` y `DB_PASSWORD`.
+- Opcionales: `DB_SSL` (por defecto `false`) y `CORS_ORIGINS` (por defecto `https://pedimany.strixcryptoapp.site`).
+
+El subdominio `pedimany.strixcryptoapp.site` debe enrutar `/api` hacia `127.0.0.1:3004` conservando el prefijo `/api/v1`, y el resto de rutas hacia el contenedor de frontend.
 
 ## Estructura
 
