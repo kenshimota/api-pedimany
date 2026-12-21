@@ -1,4 +1,5 @@
 import { DataTypes, Model, type ModelStatic, type Optional, type Sequelize } from 'sequelize';
+import type { StoreVerificationStatus } from './store-verification-status.model';
 
 export interface StoreAttributes {
   id: number;
@@ -6,9 +7,16 @@ export interface StoreAttributes {
   address: string | null;
   phone: string | null;
   active: boolean;
+  verificationStatusId: number;
+  verifiedAt: Date | null;
+  verifiedByUserId: number | null;
+  verificationNotes: string | null;
 }
 
-export type StoreCreationAttributes = Optional<StoreAttributes, 'id' | 'active'>;
+export type StoreCreationAttributes = Optional<
+  StoreAttributes,
+  'id' | 'active' | 'verificationStatusId' | 'verifiedAt' | 'verifiedByUserId' | 'verificationNotes'
+>;
 
 /**
  * Sequelize model for the `stores` table.
@@ -22,6 +30,11 @@ export class Store
   declare address: string | null;
   declare phone: string | null;
   declare active: boolean;
+  declare verificationStatusId: number;
+  declare verifiedAt: Date | null;
+  declare verifiedByUserId: number | null;
+  declare verificationNotes: string | null;
+  declare verificationStatus?: StoreVerificationStatus;
   declare createdAt: Date;
   declare updatedAt: Date;
 }
@@ -57,6 +70,26 @@ export function defineStoreModel(sequelize: Sequelize): ModelStatic<Store> {
         type: DataTypes.BOOLEAN,
         allowNull: false,
         defaultValue: true,
+      },
+      verificationStatusId: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        field: 'verification_status_id',
+      },
+      verifiedAt: {
+        type: DataTypes.DATE,
+        allowNull: true,
+        field: 'verified_at',
+      },
+      verifiedByUserId: {
+        type: DataTypes.INTEGER,
+        allowNull: true,
+        field: 'verified_by_user_id',
+      },
+      verificationNotes: {
+        type: DataTypes.TEXT,
+        allowNull: true,
+        field: 'verification_notes',
       },
     },
     {

@@ -22,7 +22,6 @@ Copiar esta sección al añadir cada tabla, indicando la migración que la crea 
 - **Migración:** `src/database/migrations/<archivo>.js` (o `.ts` si el proyecto lo adopta).
 - **Descripción:** propósito de la tabla.
 - **Índices y restricciones:** claves únicas, foreign keys, checks.
-
 | Columna     | Tipo SQL      | Nulo | Default          | Descripción              | Referencia            |
 | ----------- | ------------- | ---- | ---------------- | ------------------------ | --------------------- |
 | `id`        | `integer`     | no   | secuencia        | Clave primaria           | —                     |
@@ -32,13 +31,12 @@ Copiar esta sección al añadir cada tabla, indicando la migración que la crea 
 | `updated_at`| `timestamptz` | no   | `now()`          | Última actualización     | —                     |
 ## Tablas de dominio
 ### `stores`
-- **Migración:** `src/database/migrations/20261220000001-create-stores-dependency.js`.
-- **Descripción:** entidad raíz del negocio multi-tienda. Cada tienda agrupa clientas, servicios, citas, servicios emitidos y usuarios/manicuristas con `store_id`. La baja lógica mediante `active = false` conserva el historial; las tiendas inactivas no se ofrecen a clientas ni aceptan nuevas citas (`400 INVALID_STORE`). La tabla se creó como dependencia mínima de #2 y #7 la reutiliza sin recrearla; no usa `ENUM`.
-- **Índices y restricciones:** PK `id`. No hay claves únicas ni checks adicionales sobre `name`, `address`, `phone` o `active`; las validaciones de formato y longitudes se aplican en la capa de aplicación. Las tablas dependientes declaran FK `store_id` -> `stores(id)` con `ON UPDATE CASCADE` y `ON DELETE RESTRICT`, por lo que no se puede borrar físicamente una tienda con registros asociados.
-- **Relaciones:** `stores.id` es referenciado por `clients.store_id`, `services.store_id`, `appointments.store_id`, `rendered_services.store_id` y `users.store_id` (nullable; obligatorio para usuarios con rol `manicurist` y prohibido para `client`, validado en aplicación).
-- **Modelo Sequelize:** `src/models/store.model.ts` (`defineStoreModel`). Campos de API en camelCase (`id`, `name`, `address`, `phone`, `active`, `createdAt`, `updatedAt`).
+- **Migraciones:** `src/database/migrations/20261220000001-create-stores-dependency.js` (tabla base); `src/database/migrations/20261220000025-add-store-verification-fields.js` amplía la verificación.
+- **Descripción:** entidad raíz del negocio multi-tienda. Cada tienda agrupa clientas, servicios, citas, servicios emitidos y usuarios/manicuristas con `store_id`. La baja lógica mediante `active = false` conserva el historial; las tiendas inactivas no se ofrecen a clientas ni aceptan nuevas citas (`400 INVALID_STORE`). La verificación es independiente de `active`: toda tienda nace `unverified` con `verified_at`/`verified_by_user_id` nulos y puede operar normalmente; solo un `super_admin` la cambia y cada transición queda auditada. No usa `ENUM`.
+- **Índices y restricciones:** PK `id`; FKs `verification_status_id` -> `store_verification_statuses(id)` (NOT NULL, default `unverified`) y `verified_by_user_id` -> `users(id)` (nullable, debe ser `super_admin` activo validado en aplicación), `ON UPDATE CASCADE`/`ON DELETE RESTRICT`; índice `stores_verification_status_id_active_idx` (`verification_status_id`, `active`). No hay claves únicas ni checks sobre `name`/`address`/`phone`; las validaciones se aplican en aplicación.
+- **Relaciones:** `stores.id` es referenciado por `clients.store_id`, `services.store_id`, `appointments.store_id`, `rendered_services.store_id`, `users.store_id` y `store_verification_events.store_id`; una tienda pertenece a un estado de `store_verification_statuses`.
+- **Modelo Sequelize:** `src/models/store.model.ts` (`defineStoreModel`). Campos de API en camelCase (`id`, `name`, `address`, `phone`, `active`, `verificationStatusId`, `verifiedAt`, `verifiedByUserId`, `verificationNotes`, `createdAt`, `updatedAt`); las respuestas usan `verificationStatus` (`verified`/`unverified`).
 - **Reglas de negocio y seguridad:** ver [database-business-rules.md](./database-business-rules.md).
-
 | Columna      | Tipo SQL        | Nulo | Default     | Descripción              | Referencia     |
 | ------------ | --------------- | ---- | ----------- | ------------------------ | -------------- |
 | `id`         | `integer`       | no   | secuencia   | Clave primaria           | —              |
@@ -46,15 +44,43 @@ Copiar esta sección al añadir cada tabla, indicando la migración que la crea 
 | `address`    | `text`          | sí   | —           | Dirección                | —              |
 | `phone`      | `varchar(30)`   | sí   | —           | Teléfono de contacto     | —              |
 | `active`     | `boolean`       | no   | `true`      | Tienda activa            | —              |
+| `verification_status_id` | `integer` | no | `unverified` | Estado de verificación | `store_verification_statuses(id)` |
+| `verified_at` | `timestamptz`   | sí   | —           | Fecha UTC de verificación | —             |
+| `verified_by_user_id` | `integer` | sí | —           | `super_admin` que verificó | `users(id)`  |
+| `verification_notes` | `text`    | sí   | —           | Notas internas de verificación | —        |
 | `created_at` | `timestamptz`   | no   | `now()`     | Fecha de creación        | —              |
 | `updated_at` | `timestamptz`   | no   | `now()`     | Última actualización     | —              |
+### `store_verification_statuses`
+- **Migración:** `src/database/migrations/20261220000024-create-store-verification-statuses.js`.
+- **Descripción:** catálogo de estados de verificación de tiendas (sin `ENUM`): `unverified` y `verified`; referenciado por `stores.verification_status_id` y `store_verification_events.verification_status_id`.
+- **Índices y restricciones:** PK `id`; `UNIQUE (name)` (`store_verification_statuses_name_unique`).
+- **Seeders:** `src/database/seeders/20261220000027-seed-store-verification-statuses.js` inserta `unverified` y `verified` de forma idempotente; la migración 25 también los asegura para backfill de tiendas existentes.
+- **Modelo Sequelize:** `src/models/store-verification-status.model.ts` (`defineStoreVerificationStatusModel`). Asociaciones `stores` y eventos.
+| Columna      | Tipo SQL      | Nulo | Default | Descripción                      | Referencia |
+| ------------ | ------------- | ---- | ------- | -------------------------------- | ---------- |
+| `id`         | `integer`     | no   | secuencia | Clave primaria                 | —          |
+| `name`       | `varchar(50)` | no   | —       | Nombre único del estado           | —          |
+| `created_at` | `timestamptz` | no   | `now()` | Fecha de creación                | —          |
+| `updated_at` | `timestamptz` | no   | `now()` | Última actualización             | —          |
+### `store_verification_events`
+- **Migración:** `src/database/migrations/20261220000026-create-store-verification-events.js`.
+- **Descripción:** historial append-only de cambios de verificación; solo inserción, nunca se actualiza ni elimina, y la baja de verificación conserva la tienda y su historial. Cada evento pertenece a una tienda, un estado y el `super_admin` que ejecutó el cambio; no tiene `updated_at`.
+- **Índices y restricciones:** PK `id`; FKs `store_id` -> `stores(id)`, `verification_status_id` -> `store_verification_statuses(id)` y `changed_by_user_id` -> `users(id)` con `ON UPDATE CASCADE`/`ON DELETE RESTRICT`; índice `store_verification_events_store_id_created_at_idx` (`store_id`, `created_at`).
+- **Modelo Sequelize:** `src/models/store-verification-event.model.ts` (`defineStoreVerificationEventModel`). Campos API camelCase (`storeId`, `verificationStatus`, `changedByUserId`, `notes`, `createdAt`).
+| Columna      | Tipo SQL      | Nulo | Default | Descripción                          | Referencia |
+| ------------ | ------------- | ---- | ------- | ------------------------------------ | ---------- |
+| `id`         | `integer`     | no   | secuencia | Clave primaria                     | —          |
+| `store_id`   | `integer`     | no   | —       | Tienda verificada/cambiada           | `stores(id)` |
+| `verification_status_id` | `integer` | no | — | Estado resultante del cambio        | `store_verification_statuses(id)` |
+| `changed_by_user_id` | `integer` | no | — | `super_admin` que ejecutó el cambio | `users(id)` |
+| `notes`      | `text`        | sí   | —       | Notas de la transición               | —          |
+| `created_at` | `timestamptz` | no   | `now()` | Fecha de creación del evento         | —          |
 ### `roles`
 - **Migración:** `src/database/migrations/20261220000017-create-roles.js`.
 - **Descripción:** catálogo de roles del sistema (sin `ENUM`). Un usuario puede tener varios roles mediante `user_roles`; no existe `users.role_id`. El rol `super_admin` es de plataforma y no puede ser creado ni asignado por un `admin` de tienda ni mediante auto-registro.
 - **Índices y restricciones:** PK `id`; `UNIQUE (name)` (`roles_name_unique`).
 - **Seeders:** `src/database/seeders/20261220000023-seed-roles.js` inserta de forma idempotente `admin`, `manicurist`, `client` y `super_admin`.
 - **Modelo Sequelize:** `src/models/role.model.ts` (`defineRoleModel`).
-
 | Columna      | Tipo SQL      | Nulo | Default | Descripción                      | Referencia |
 | ------------ | ------------- | ---- | ------- | -------------------------------- | ---------- |
 | `id`         | `integer`     | no   | secuencia | Clave primaria                 | —          |
@@ -67,7 +93,6 @@ Copiar esta sección al añadir cada tabla, indicando la migración que la crea 
 - **Índices y restricciones:** PK `id`; FK `store_id` -> `stores(id)` `ON UPDATE CASCADE` `ON DELETE RESTRICT`; `UNIQUE (email)` (`users_email_unique`); índice `users_store_id_idx` (`store_id`). `password_hash` guarda bcrypt y nunca se devuelve en respuestas ni logs.
 - **Relaciones:** `users.store_id` -> `stores.id`; `users.id` es referenciado por `user_roles.user_id`, `user_clients.user_id`, `user_sessions.user_id` y por `appointments.manicurist_id`, `appointments.requested_by_user_id` y `appointments.approved_by_user_id`. No existe `users.client_id`.
 - **Modelo Sequelize:** `src/models/user.model.ts` (`defineUserModel`). Asociaciones `store`, `userRoles`, `sessions` y `clientLinks`.
-
 | Columna         | Tipo SQL       | Nulo | Default | Descripción                              | Referencia      |
 | --------------- | -------------- | ---- | ------- | ---------------------------------------- | --------------- |
 | `id`            | `integer`      | no   | secuencia | Clave primaria                         | —               |
@@ -84,7 +109,6 @@ Copiar esta sección al añadir cada tabla, indicando la migración que la crea 
 - **Índices y restricciones:** PK `id`; FKs `user_id` -> `users(id)` y `role_id` -> `roles(id)` con `ON UPDATE CASCADE` `ON DELETE CASCADE`; `UNIQUE (user_id, role_id)` (`user_roles_user_id_role_id_unique`); índice `user_roles_role_id_idx` (`role_id`).
 - **Relaciones:** `user_roles.user_id` -> `users.id`; `user_roles.role_id` -> `roles.id`. Los permisos efectivos del actor son la unión de roles resueltos desde esta tabla en cada request autenticada.
 - **Modelo Sequelize:** `src/models/user-role.model.ts` (`defineUserRoleModel`).
-
 | Columna      | Tipo SQL      | Nulo | Default | Descripción         | Referencia   |
 | ------------ | ------------- | ---- | ------- | ------------------- | ------------ |
 | `id`         | `integer`     | no   | secuencia | Clave primaria    | —            |
@@ -98,7 +122,6 @@ Copiar esta sección al añadir cada tabla, indicando la migración que la crea 
 - **Índices y restricciones:** PK `id`; FK `user_id` -> `users(id)` `ON UPDATE CASCADE` `ON DELETE CASCADE`; `UNIQUE (token_hash)` (`user_sessions_token_hash_unique`); índice `user_sessions_user_id_idx` (`user_id`).
 - **Relaciones:** `user_sessions.user_id` -> `users.id`. El middleware de autenticación rechaza con `401` sesiones ausentes, revocadas, expiradas o de usuarios inactivos.
 - **Modelo Sequelize:** `src/models/user-session.model.ts` (`defineUserSessionModel`).
-
 | Columna      | Tipo SQL      | Nulo | Default | Descripción                          | Referencia  |
 | ------------ | ------------- | ---- | ------- | ------------------------------------ | ----------- |
 | `id`         | `integer`     | no   | secuencia | Clave primaria                     | —           |
@@ -108,20 +131,12 @@ Copiar esta sección al añadir cada tabla, indicando la migración que la crea 
 | `revoked_at` | `timestamptz` | sí   | —       | Revocación por logout/baja/reseteo   | —           |
 | `created_at` | `timestamptz` | no   | `now()` | Fecha de creación                    | —           |
 | `updated_at` | `timestamptz` | no   | `now()` | Última actualización                 | —           |
-### Autenticación y gestión de usuarios
-- **Endpoints:** `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `GET /api/v1/auth/clients` y `POST /api/v1/auth/register`; CRUD administrativo en `/api/v1/users`. Todas las respuestas sensibles usan `Cache-Control: no-store` y nunca devuelven `password_hash` ni tokens en logs.
-- **Login/rate limiting:** bcrypt con comparación segura y hash dummy para usuarios inexistentes; error genérico `401 INVALID_CREDENTIALS` para credenciales inválidas o usuarios inactivos; intentos reservados atómicamente antes de verificar la contraseña con límites independientes en memoria por IP (20/15 min) y por cuenta/email (5/15 min), respuesta `429 TOO_MANY_ATTEMPTS` con cabecera `Retry-After`; el almacén es por proceso (multi-instancia requiere store compartido) y `trust proxy` queda desactivado por defecto.
-- **Sesiones:** tokens aleatorios opacos de 32 bytes (solo se guarda el hash SHA-256), expiración configurable (`AUTH_SESSION_TTL_MINUTES`, 12 h por defecto) y revocación en logout, baja lógica y reseteo de contraseña. El middleware resuelve en cada request roles actuales, `store_id` y `clientIds` de `user_clients`, y rechaza con `401` sesiones inválidas o usuarios inactivos.
-- **Registro de clienta:** rate limit por IP (10/15 min con `Retry-After`), crea siempre un usuario con rol `client`, `store_id = null` y una o más fichas `clients` activas de tiendas distintas; exige coincidencia de teléfono y de email no nulo con la cuenta (fichas sin email no pueden auto-vincularse), rechaza fichas ya vinculadas a otro usuario activo con error genérico, campos `roles`/`storeId` y fichas duplicadas por tienda.
-- **Usuarios (solo `admin`):** todo usuario tiene al menos un rol; `manicurist` exige exactamente una tienda; `client` no admite `store_id` ni se combina con `manicurist`; `super_admin` solo existe por seed y nunca se crea/asigna mediante la API ni se expone a admins. Un admin no puede modificar sus propios roles ni `storeId`; un admin con `store_id` solo lista/lee/modifica su tienda (404/403), no gestiona otros admins ni contraseñas/emails ajenos, no crea usuarios globales ni asigna `admin`/`client`.
-- **Baja lógica (`DELETE /users/:id`):** `active = false` sin borrar filas; no permite auto-baja, último admin activo, otro admin para admin con `store_id`, usuarios de otra tienda (404) ni personal no `manicurist` en alcance de tienda; devuelve `409 USER_HAS_ACTIVE_APPOINTMENTS` si tiene citas futuras en estados activos (`requested`, `time_proposed`, `client_confirmed`, `approved`); revoca sesiones y bloquea nuevos logins conservando historial.
 ### `clients`
 - **Migración:** `src/database/migrations/20261220000002-create-clients.js`.
 - **Descripción:** fichas de clientas del salón. Cada ficha pertenece a una sola tienda (`store_id`), y una misma persona puede tener fichas independientes en tiendas distintas sin mezclar su historial. Una clienta puede existir sin usuario y vincularse más adelante a una o varias cuentas mediante `user_clients`, sin duplicar la ficha.
 - **Índices y restricciones:** PK `id`; FK `store_id` -> `stores(id)` con `ON UPDATE CASCADE` y `ON DELETE RESTRICT`; `UNIQUE (store_id, phone)` (`clients_store_id_phone_unique`); `UNIQUE (store_id, email)` (`clients_store_id_email_unique`), que en PostgreSQL permite repetir `email` nulo dentro de la misma tienda; índice `clients_store_id_idx` sobre `store_id`.
 - **Relaciones:** `clients.store_id` referencia `stores.id`. `clients.id` es referenciado por `appointments.client_id`, `rendered_services.client_id` y `user_clients.client_id`. La baja lógica mediante `active = false` conserva el historial de citas y servicios.
 - **Modelo Sequelize:** `src/models/client.model.ts` (`defineClientModel`). Los campos de API se exponen en camelCase (`storeId`, `fullName`) y aceptan alias snake_case en las solicitudes.
-
 | Columna      | Tipo SQL       | Nulo | Default   | Descripción                          | Referencia        |
 | ------------ | -------------- | ---- | --------- | ------------------------------------ | ----------------- |
 | `id`         | `integer`      | no   | secuencia | Clave primaria                       | —                 |
@@ -139,7 +154,6 @@ Copiar esta sección al añadir cada tabla, indicando la migración que la crea 
 - **Índices y restricciones:** PK `id`; FK `user_id` -> `users(id)` y FK `client_id` -> `clients(id)`, ambas con `ON UPDATE CASCADE` y `ON DELETE CASCADE`; `UNIQUE (user_id, client_id)` (`user_clients_user_id_client_id_unique`); índice `user_clients_client_id_idx` sobre `client_id`.
 - **Relaciones:** `user_clients.user_id` -> `users.id`; `user_clients.client_id` -> `clients.id`, que determina la tienda mediante `clients.store_id`. `GET /api/v1/auth/me` expone los vínculos del actor y `GET /api/v1/auth/clients` sus fichas vinculadas sin notas internas.
 - **Nota de seguridad:** `/api/v1/clients` usa el middleware real de autenticación bearer y rechaza con `401` sin sesión válida; soporta `admin`, `manicurist` (alcance por tienda) y `client` (solo fichas vinculadas; en el detalle solo ve su propio vínculo de usuario), sin exponer credenciales ni datos internos. Las `notes` internas solo se exponen y permiten modificar a `admin` globalmente y a `manicurist` dentro de su propia tienda (incluidos roles combinados con `client`); en el resto de accesos se devuelven como `null` y su modificación se rechaza con `403`. Las respuestas incluyen `Cache-Control: no-store`.
-
 | Columna      | Tipo SQL      | Nulo | Default   | Descripción                          | Referencia                        |
 | ------------ | ------------- | ---- | --------- | ------------------------------------ | --------------------------------- |
 | `id`         | `integer`     | no   | secuencia | Clave primaria                       | —                                 |
@@ -154,7 +168,6 @@ Copiar esta sección al añadir cada tabla, indicando la migración que la crea 
 - **Relaciones:** `service_categories.id` será referenciado por `services.category_id`.
 - **Modelo Sequelize:** `src/models/service-category.model.ts` (`defineServiceCategoryModel`).
 - **Seeders:** `src/database/seeders/20261220000006-seed-service-categories.js` inserta de forma idempotente las categorías iniciales propuestas, pendientes de validación con el usuario: `Manicura tradicional`, `Semipermanente`, `Acrílica` y `Pedicura`.
-
 | Columna      | Tipo SQL       | Nulo | Default   | Descripción                          | Referencia        |
 | ------------ | -------------- | ---- | --------- | ------------------------------------ | ----------------- |
 | `id`         | `integer`      | no   | secuencia | Clave primaria                       | —                 |
@@ -168,7 +181,6 @@ Copiar esta sección al añadir cada tabla, indicando la migración que la crea 
 - **Índices y restricciones:** PK `id`; FK `store_id` -> `stores(id)` con `ON UPDATE CASCADE` y `ON DELETE RESTRICT`; FK `category_id` -> `service_categories(id)` con `ON UPDATE CASCADE` y `ON DELETE RESTRICT`; `UNIQUE (store_id, name)` (`services_store_id_name_unique`); `CHECK (price_cents >= 0)` (`services_price_cents_non_negative`); `CHECK (duration_minutes > 0)` (`services_duration_minutes_positive`); índice `services_store_id_active_idx` sobre `(store_id, active)`; índice `services_category_id_idx` sobre `category_id`.
 - **Relaciones:** `services.store_id` referencia `stores.id` (tienda dueña del servicio y alcance operativo); `services.category_id` referencia `service_categories.id` (catálogo compartido). `services.id` es referenciado por `appointments.service_id` y `rendered_services.service_id`.
 - **Modelo Sequelize:** `src/models/service.model.ts` (`defineServiceModel`). Los campos de API se exponen en camelCase (`storeId`, `categoryId`, `priceCents`, `durationMinutes`) y aceptan alias snake_case en las solicitudes.
-
 | Columna            | Tipo SQL       | Nulo | Default   | Descripción                          | Referencia                |
 | ------------------ | -------------- | ---- | --------- | ------------------------------------ | ------------------------- |
 | `id`               | `integer`      | no   | secuencia | Clave primaria                       | —                         |
@@ -187,7 +199,6 @@ Copiar esta sección al añadir cada tabla, indicando la migración que la crea 
 - **Índices y restricciones:** PK `id`; `UNIQUE (name)` (`appointment_statuses_name_unique`).
 - **Modelo Sequelize:** `src/models/appointment-status.model.ts` (`defineAppointmentStatusModel`).
 - **Seeders:** `src/database/seeders/20261220000009-seed-appointment-statuses.js` inserta de forma idempotente `requested`, `approved`, `completed`, `cancelled` y `no_show`.
-
 | Columna      | Tipo SQL       | Nulo | Default   | Descripción                       | Referencia |
 | ------------ | -------------- | ---- | --------- | --------------------------------- | ---------- |
 | `id`         | `integer`      | no   | secuencia | Clave primaria                    | —          |
@@ -201,7 +212,6 @@ Copiar esta sección al añadir cada tabla, indicando la migración que la crea 
 - **Relaciones:** `appointments.status_id` -> `appointment_statuses.id`; `store_id`, `client_id` y `service_id` referencian `stores.id`, `clients.id` y `services.id`; `manicurist_id`, `requested_by_user_id` y `approved_by_user_id` referencian `users.id`. `appointments.id` es referenciado por `rendered_services.appointment_id`. El modelo Sequelize declara asociaciones `status`, `client` y `service`.
 - **Modelo Sequelize:** `src/models/appointment.model.ts` (`defineAppointmentModel`). Los campos de API se exponen en camelCase (`storeId`, `clientId`, `serviceId`, `manicuristId`, `requestedByUserId`, `statusId`, `status`, `approvedAt`, `approvedByUserId`, `startsAt`, `endsAt`, `notes`) y aceptan alias snake_case en las solicitudes.
 - **Reglas de negocio y seguridad:** ver [database-business-rules.md](./database-business-rules.md).
-
 | Columna                | Tipo SQL       | Nulo | Default   | Descripción                              | Referencia                              |
 | ---------------------- | -------------- | ---- | --------- | ---------------------------------------- | --------------------------------------- |
 | `id`                   | `integer`      | no   | secuencia | Clave primaria                           | —                                       |
@@ -224,7 +234,6 @@ Copiar esta sección al añadir cada tabla, indicando la migración que la crea 
 - **Índices y restricciones:** PK `id`; `UNIQUE (name)` (`payment_statuses_name_unique`).
 - **Modelo Sequelize:** `src/models/payment-status.model.ts` (`definePaymentStatusModel`). Asociación `PaymentStatus.hasMany(RenderedService)` como `renderedServices`.
 - **Seeders:** `src/database/seeders/20261220000015-seed-payment-statuses.js` inserta de forma idempotente `unpaid`, `partial` y `paid`.
-
 | Columna      | Tipo SQL      | Nulo | Default   | Descripción                        | Referencia |
 | ------------ | ------------- | ---- | --------- | ---------------------------------- | ---------- |
 | `id`         | `integer`     | no   | secuencia | Clave primaria                     | —          |
@@ -237,7 +246,6 @@ Copiar esta sección al añadir cada tabla, indicando la migración que la crea 
 - **Índices y restricciones:** PK `id`; `UNIQUE (name)` (`payment_methods_name_unique`).
 - **Modelo Sequelize:** `src/models/payment-method.model.ts` (`definePaymentMethodModel`). Asociación `PaymentMethod.hasMany(Payment)` como `payments`.
 - **Seeders:** `src/database/seeders/20261220000016-seed-payment-methods.js` inserta de forma idempotente `cash`, `card` y `transfer`.
-
 | Columna      | Tipo SQL      | Nulo | Default   | Descripción                        | Referencia |
 | ------------ | ------------- | ---- | --------- | ---------------------------------- | ---------- |
 | `id`         | `integer`     | no   | secuencia | Clave primaria                     | —          |
@@ -261,7 +269,6 @@ Copiar esta sección al añadir cada tabla, indicando la migración que la crea 
   - **Pagos y consistencia:** `POST /api/v1/rendered-services/:id/payments` bloquea la fila del servicio emitido (`SELECT ... FOR UPDATE` dentro de transacción), rechaza el pago si `paid_amount_cents + amount_cents > price_cents` (`409 PAYMENT_EXCEEDS_BALANCE`), inserta el pago y actualiza `paid_amount_cents` y `payment_status_id` según el nuevo total (`unpaid`/`partial`/`paid`). `paid_at` por defecto es el instante actual UTC, rechaza fechas futuras y normaliza zonas horarias. Los pagos son inmutables: no existen endpoints de actualización ni borrado.
   - **Alcance y seguridad:** `admin` accede globalmente; `manicurist` solo a su tienda (filtrar otra tienda responde `403`); `client` solo lectura de sus fichas vinculadas (`actor.clientIds`) y no puede emitir ni registrar pagos (`403`). Registros fuera de alcance se ocultan con `404`. Las `notes` internas de `rendered_services` solo se exponen a quien tiene acceso staff a la tienda del registro (`canManageStore` evaluado por registro): para `client` y para registros de otra tienda en alcances combinados se devuelven como `null` en listado y detalle. La búsqueda `search`/`q` sobre notas solo se permite a `admin` o a `manicurist` con alcance restringido únicamente a su tienda (sin `unionScope` con fichas `client` de otras tiendas); `client` solo o alcance combinado con `unionScope` recibe `403`. Las rutas usan el middleware real de autenticación bearer (`401` sin sesión válida) y `Cache-Control: no-store`.
   - **Listado:** filtros por `storeId`/`store_id`, `clientId`/`client_id`, `appointmentId`/`appointment_id`, `serviceId`/`service_id`, `paymentStatusId`/`payment_status_id` (alias `statusId`/`status_id`) o nombre `status`, rango `date` o `from`/`to`, `search`/`q` sobre notas y `unpaid`/`pending` (true = `paid_amount_cents < price_cents`, false = `paid_amount_cents >= price_cents`). Los filtros de estado se validan antes de devolver un listado vacío por alcance sin vínculos. Incluye `paymentStatus` y montos en cada fila.
-
 | Columna            | Tipo SQL      | Nulo | Default   | Descripción                                | Referencia                |
 | ------------------ | ------------- | ---- | --------- | ------------------------------------------ | ------------------------- |
 | `id`               | `integer`     | no   | secuencia | Clave primaria                             | —                         |
@@ -282,7 +289,6 @@ Copiar esta sección al añadir cada tabla, indicando la migración que la crea 
 - **Índices y restricciones:** PK `id`; FK `rendered_service_id` -> `rendered_services(id)` con `ON UPDATE CASCADE` y `ON DELETE RESTRICT`; FK `payment_method_id` -> `payment_methods(id)` con `ON UPDATE CASCADE` y `ON DELETE RESTRICT`; `CHECK (amount_cents > 0)` (`payments_amount_cents_positive`); índice `payments_rendered_service_id_paid_at_idx` (`rendered_service_id`, `paid_at`) e índice `payments_payment_method_id_idx` (`payment_method_id`).
 - **Relaciones:** `payments.rendered_service_id` referencia `rendered_services.id`; `payments.payment_method_id` referencia `payment_methods.id`. El modelo declara asociaciones `paymentMethod` y `renderedService`; `RenderedService.hasMany(Payment)` como `payments`.
 - **Modelo Sequelize:** `src/models/payment.model.ts` (`definePaymentModel`). Campos de API en camelCase (`renderedServiceId`, `amountCents`, `paymentMethodId`, `paymentMethod`, `paidAt`).
-
 | Columna             | Tipo SQL      | Nulo | Default   | Descripción                          | Referencia                 |
 | ------------------- | ------------- | ---- | --------- | ------------------------------------ | -------------------------- |
 | `id`                | `integer`     | no   | secuencia | Clave primaria                       | —                          |
@@ -292,5 +298,3 @@ Copiar esta sección al añadir cada tabla, indicando la migración que la crea 
 | `paid_at`           | `timestamptz` | no   | —         | Fecha del pago en UTC                | —                          |
 | `created_at`        | `timestamptz` | no   | `now()`   | Fecha de creación                    | —                          |
 | `updated_at`        | `timestamptz` | no   | `now()`   | Última actualización                 | —                          |
-### Nota de seguridad del catálogo
-- Ver [database-business-rules.md](./database-business-rules.md).

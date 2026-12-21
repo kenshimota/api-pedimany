@@ -1,3 +1,4 @@
+import { HttpError } from '../errors/httpError';
 import type { CreateStoreInput, UpdateStoreInput } from './store.types';
 import {
   assertAllowedKeys,
@@ -18,6 +19,35 @@ const PHONE_NORMALIZED_PATTERN = /^\+?\d{7,15}$/;
 const PHONE_FORMATTING_PATTERN = /[\s().-]/g;
 const CREATE_KEYS = new Set(['name', 'address', 'phone']);
 const UPDATE_KEYS = new Set(['name', 'address', 'phone', 'active']);
+const VERIFICATION_KEYS = new Set([
+  'verificationStatus',
+  'verification_status',
+  'verificationStatusId',
+  'verification_status_id',
+  'verifiedAt',
+  'verified_at',
+  'verifiedByUserId',
+  'verified_by_user_id',
+  'verificationNotes',
+  'verification_notes',
+]);
+
+/**
+ * Rejects attempts to write verification fields through the admin store CRUD.
+ *
+ * Both camelCase and snake_case aliases are rejected with 403 so admins cannot
+ * escalate privileges or smuggle verification metadata.
+ *
+ * @param source - Parsed request object.
+ * @throws HttpError 403 when any verification field is present.
+ */
+function assertNoVerificationFields(source: Record<string, unknown>): void {
+  for (const key of Object.keys(source)) {
+    if (VERIFICATION_KEYS.has(key)) {
+      throw new HttpError(403, 'FORBIDDEN', 'Verification fields cannot be modified');
+    }
+  }
+}
 
 /**
  * Normalizes an optional store contact phone, treating empty values as null.
@@ -65,6 +95,7 @@ function normalizeStorePhone(value: unknown): string | null {
  */
 export function parseCreateStoreInput(payload: unknown): CreateStoreInput {
   const source = assertPlainObject(payload);
+  assertNoVerificationFields(source);
   assertAllowedKeys(source, CREATE_KEYS);
 
   const nameField = readAliasedField(source, 'name', 'name');
@@ -86,6 +117,7 @@ export function parseCreateStoreInput(payload: unknown): CreateStoreInput {
  */
 export function parseUpdateStoreInput(payload: unknown): UpdateStoreInput {
   const source = assertPlainObject(payload);
+  assertNoVerificationFields(source);
   assertAllowedKeys(source, UPDATE_KEYS);
 
   const nameField = readAliasedField(source, 'name', 'name');

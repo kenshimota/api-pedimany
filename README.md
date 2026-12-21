@@ -45,11 +45,12 @@ API TypeScript con Express, Sequelize y PostgreSQL para agendar citas de manicur
   - `PATCH /api/v1/clients/:id`: actualiza nombre, teléfono, email o notas.
   - `DELETE /api/v1/clients/:id`: baja lógica (`active: false`) conservando historial.
 - Gestión de tiendas bajo `/api/v1/stores` (escritura solo `admin`; lectura para actores autenticados):
-  - `POST /api/v1/stores`: crea una tienda (`name`, `address`, `phone` opcionales); solo `admin`.
-  - `GET /api/v1/stores`: lista con filtros `search`/`q`, `active`, `page` y `pageSize`/`page_size`. `admin` ve todas (incluidas inactivas) y campos completos; los demás roles solo ven tiendas activas con campos públicos (`id`, `name`, `address`, `phone`) y reciben `403` al pedir `active=false`.
-  - `GET /api/v1/stores/:id`: detalle con manicuristas activas y servicios activos de esa tienda; los no-admin reciben `404` para tiendas inactivas.
+  - `POST /api/v1/stores`: crea una tienda (`name`, `address`, `phone` opcionales) siempre `unverified` con `verifiedAt`/`verifiedByUserId` nulos; solo `admin`.
+  - `GET /api/v1/stores`: lista con filtros `search`/`q`, `active`, `page` y `pageSize`/`page_size`. `admin` ve todas (incluidas inactivas) y campos completos incluidos los de verificación; los demás roles solo ven tiendas activas con campos públicos (`id`, `name`, `address`, `phone`, `verificationStatus`) y reciben `403` al pedir `active=false`. Las tiendas `unverified` siguen apareciendo y operando.
+  - `GET /api/v1/stores/:id`: detalle con manicuristas activas y servicios activos de esa tienda; los no-admin reciben `404` para tiendas inactivas y nunca ven `verifiedAt`, `verifiedByUserId` ni `verificationNotes`.
   - `GET /api/v1/stores/:id/manicurists` y `GET /api/v1/stores/:id/services`: catálogo activo de la tienda sin mezclar datos de otras tiendas.
-  - `PATCH /api/v1/stores/:id`: actualiza `name`, `address`, `phone` o `active`; `DELETE /api/v1/stores/:id`: baja lógica (`active: false`). Un `admin` mantiene alcance global aunque tenga `storeId` asignado; las tiendas inactivas no se ofrecen para nuevas citas (`400 INVALID_STORE`).
+  - `PATCH /api/v1/stores/:id`: actualiza `name`, `address`, `phone` o `active`; `DELETE /api/v1/stores/:id`: baja lógica (`active: false`). Un `admin` mantiene alcance global aunque tenga `storeId` asignado y recibe `403` si intenta escribir campos de verificación (camelCase o snake_case); las tiendas inactivas no se ofrecen para nuevas citas (`400 INVALID_STORE`).
+  - **Verificación de tiendas (`super_admin`):** `/api/v1/super-admin/stores` exige usuario activo con rol `super_admin` (`401` sin sesión, `403` para otros roles). `GET /` lista todas las tiendas con filtros `verificationStatus`/`verification_status`, `active`, `search`/`q` y paginación; `GET /:id` devuelve detalle con `verifiedAt`, `verifiedByUserId`, `verificationNotes` e historial `verificationEvents`; `PATCH /:id/verification` acepta `{ verificationStatus|verification_status, notes? }` con validación estricta. La transición es transaccional con bloqueo de fila, registra `verifiedAt`/`verifiedByUserId` y evento en `store_verification_events` al verificar, limpia esos campos al desverificar (conservando tienda e historial) y es idempotente si se repite el estado actual (no cambia notas ni inserta eventos).
 - CRUD de categorías de servicios bajo `/api/v1/service-categories` (catálogo compartido, escritura solo `admin`):
   - `POST /api/v1/service-categories`: crea una categoría (`name`).
   - `GET /api/v1/service-categories`: lista con filtros `search`/`q`, `active`, `page` y `pageSize`/`page_size`; por defecto solo activas.
@@ -104,14 +105,15 @@ API TypeScript con Express, Sequelize y PostgreSQL para agendar citas de manicur
 - `src/database/`: instancia de Sequelize, migraciones y seeders.
 - `src/routes/v1/`: rutas versionadas bajo `/api/v1`.
 - `src/middleware/`: manejo seguro de errores y 404.
-- `src/stores/`: validación, política de alcance, servicio, directorio de manicuristas, repositorio Sequelize y rutas de tiendas.
+- `src/stores/`: validación, política de alcance, servicio, directorio de manicuristas, repositorios Sequelize de tiendas y verificación y rutas de tiendas.
+- `src/super-admin/`: política, validación, servicio y rutas de super-administración para verificar tiendas.
 - `src/clients/`: validación, política de alcance, servicio, repositorio Sequelize y rutas de clientas.
 - `src/catalog/`: validación, políticas de alcance, servicios, repositorios Sequelize y rutas de categorías y servicios.
 - `src/appointments/`: validación, máquina de estados, políticas de alcance, directorio de manicuristas, servicios, repositorios Sequelize y rutas de citas y estados.
 - `src/billing/`: validación, políticas de alcance, servicios, repositorios Sequelize y rutas de servicios emitidos, pagos y catálogos de estados/métodos de pago.
 - `src/auth/`: actor autenticado, contraseñas bcrypt, tokens/sesiones, rate limiting, middleware real y rutas de autenticación.
 - `src/users/`: validación, políticas, servicio, repositorio Sequelize, checker de citas futuras y rutas administrativas de usuarios.
-- `src/models/`: modelos Sequelize (`stores`, `roles`, `users`, `user_roles`, `user_sessions`, `clients`, `user_clients`, `service_categories`, `services`, `appointment_statuses`, `appointments`, `payment_statuses`, `payment_methods`, `rendered_services` y `payments`).
+- `src/models/`: modelos Sequelize (`stores`, `store_verification_statuses`, `store_verification_events`, `roles`, `users`, `user_roles`, `user_sessions`, `clients`, `user_clients`, `service_categories`, `services`, `appointment_statuses`, `appointments`, `payment_statuses`, `payment_methods`, `rendered_services` y `payments`).
 - `docs/database.md`: diccionario de tablas y convenciones de base de datos.
 - `tests/`: pruebas automatizadas.
 

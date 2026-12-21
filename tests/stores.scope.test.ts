@@ -18,8 +18,15 @@ test('clients list only active stores with public fields and active catalog', as
     name: 'Sucursal Centro',
     address: 'Av. Central 100',
     phone: '5512345678',
+    verificationStatus: 'unverified',
   });
-  assert.deepEqual(Object.keys(list.body.data[0]).sort(), ['address', 'id', 'name', 'phone']);
+  assert.deepEqual(Object.keys(list.body.data[0]).sort(), [
+    'address',
+    'id',
+    'name',
+    'phone',
+    'verificationStatus',
+  ]);
 
   const inactiveFilter = await request(app).get('/api/v1/stores').query({ active: 'false' });
   assert.equal(inactiveFilter.status, 403);
@@ -38,7 +45,11 @@ test('clients list only active stores with public fields and active catalog', as
     'name',
     'phone',
     'services',
+    'verificationStatus',
   ]);
+  assert.equal(detail.body.data.verificationStatus, 'unverified');
+  assert.equal(JSON.stringify(detail.body).includes('verifiedByUserId'), false);
+  assert.equal(JSON.stringify(detail.body).includes('verificationNotes'), false);
   assert.deepEqual(detail.body.data.manicurists, [{ id: 10, fullName: 'Ana Manicurista' }]);
   assert.deepEqual(
     detail.body.data.services.map((item: { id: number }) => item.id),

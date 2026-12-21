@@ -38,6 +38,10 @@ test('admins create normalized stores with public fields and audit timestamps', 
     address: 'Calle Sur 300',
     phone: '+525512345678',
     active: true,
+    verificationStatus: 'unverified',
+    verifiedAt: null,
+    verifiedByUserId: null,
+    verificationNotes: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
   });
@@ -49,6 +53,10 @@ test('admins create normalized stores with public fields and audit timestamps', 
     'name',
     'phone',
     'updatedAt',
+    'verificationNotes',
+    'verificationStatus',
+    'verifiedAt',
+    'verifiedByUserId',
   ]);
 });
 

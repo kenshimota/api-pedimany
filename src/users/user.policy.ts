@@ -77,7 +77,11 @@ export function resolveUserStoreAssignment(
 ): number | null {
   const isClient = roles.includes(ROLE_CLIENT);
   const isManicurist = roles.includes(ROLE_MANICURIST);
+  const isSuperAdmin = roles.includes(ROLE_SUPER_ADMIN);
 
+  if (isSuperAdmin && storeId !== null) {
+    throw validationError('super_admin users must not have storeId');
+  }
   if (isClient && isManicurist) {
     throw validationError('client and manicurist roles cannot be combined');
   }

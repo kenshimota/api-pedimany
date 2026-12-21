@@ -17,6 +17,7 @@ import { createSequelize } from './database/sequelize';
 import { defineModels, type DatabaseModels } from './models';
 import { SequelizeStoreRepository } from './stores/sequelize.store.repository';
 import { SequelizeStoreManicuristDirectory } from './stores/sequelize.store-manicurist.directory';
+import { SequelizeStoreVerificationRepository } from './stores/sequelize.store-verification.repository';
 import { SequelizeUpcomingAppointmentChecker } from './users/upcoming-appointment.checker';
 import { SequelizeUserRepository } from './users/sequelize.user.repository';
 
@@ -98,6 +99,7 @@ async function startServer(): Promise<void> {
   const sequelize = createSequelize(env);
   const models = defineModels(sequelize);
   const storeRepository = new SequelizeStoreRepository(models);
+  const storeVerificationRepository = new SequelizeStoreVerificationRepository(models);
   const clientRepository = new SequelizeClientRepository(models);
   const serviceCategoryRepository = new SequelizeServiceCategoryRepository(models);
   const serviceRepository = new SequelizeServiceRepository(models);
@@ -179,6 +181,12 @@ async function startServer(): Promise<void> {
       repository: storeRepository,
       serviceRepository,
       manicuristDirectory: storeManicuristDirectory,
+      authenticate,
+    },
+    superAdminStores: {
+      repository: storeRepository,
+      verificationRepository: storeVerificationRepository,
+      clock: authWiring.clock,
       authenticate,
     },
   });

@@ -30,6 +30,10 @@ import {
 } from '../../catalog/service.routes';
 import { createClientsRouter, type ClientsRouterDependencies } from '../../clients/client.routes';
 import { createStoresRouter, type StoresRouterDependencies } from '../../stores/store.routes';
+import {
+  createSuperAdminStoresRouter,
+  type SuperAdminStoresRouterDependencies,
+} from '../../super-admin/super-admin.stores.routes';
 import { createUsersRouter, type UsersRouterDependencies } from '../../users/user.routes';
 import { type DatabaseHealthCheck, createHealthRouter } from './health.routes';
 
@@ -48,6 +52,7 @@ import { type DatabaseHealthCheck, createHealthRouter } from './health.routes';
  * @param stores - Optional stores router dependencies.
  * @param auth - Optional authentication router dependencies.
  * @param users - Optional admin users router dependencies.
+ * @param superAdminStores - Optional super-admin store verification dependencies.
  * @returns Express router mounted under /api/v1.
  */
 export function createV1Router(
@@ -63,6 +68,7 @@ export function createV1Router(
   stores?: StoresRouterDependencies,
   auth?: AuthRouterDependencies,
   users?: UsersRouterDependencies,
+  superAdminStores?: SuperAdminStoresRouterDependencies,
 ): Router {
   const router = Router();
 
@@ -110,6 +116,10 @@ export function createV1Router(
 
   if (stores) {
     router.use('/stores', createStoresRouter(stores));
+  }
+
+  if (superAdminStores) {
+    router.use('/super-admin/stores', createSuperAdminStoresRouter(superAdminStores));
   }
 
   return router;

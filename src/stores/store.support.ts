@@ -31,6 +31,7 @@ export function toPublicStore(store: StoreRecord): PublicStoreRecord {
     name: store.name,
     address: store.address,
     phone: store.phone,
+    verificationStatus: store.verificationStatus,
   };
 }
 
