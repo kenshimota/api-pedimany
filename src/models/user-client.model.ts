@@ -9,10 +9,8 @@ export interface UserClientAttributes {
 export type UserClientCreationAttributes = Optional<UserClientAttributes, 'id'>;
 
 /**
- * Sequelize model for the `user_clients` link table.
- *
- * The foreign key from `user_id` to `users(id)` is added by issue #6 once the
- * `users` table exists.
+ * Sequelize model for the `user_clients` link table between client accounts
+ * and client records. Both `user_id` and `client_id` are foreign keys.
  */
 export class UserClient
   extends Model<UserClientAttributes, UserClientCreationAttributes>

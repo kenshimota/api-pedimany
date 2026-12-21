@@ -4,6 +4,7 @@ import { HttpError } from '../errors/httpError';
 export const ROLE_ADMIN = 'admin';
 export const ROLE_MANICURIST = 'manicurist';
 export const ROLE_CLIENT = 'client';
+export const ROLE_SUPER_ADMIN = 'super_admin';
 
 export interface AuthenticatedActor {
   id: number;
@@ -22,16 +23,17 @@ declare global {
   namespace Express {
     interface Request {
       actor?: AuthenticatedActor;
+      authSessionId?: number;
     }
   }
 }
 
 /**
- * Baseline authentication middleware that rejects every request with 401.
+ * Fail-closed authentication middleware that rejects every request with 401.
  *
- * The full session/token authentication and role loading are delivered by
- * issue #6. Until then, routes fail closed and never trust request headers as
- * identity.
+ * It remains the default when a router is created without an explicit
+ * authentication middleware (for example isolated router tests). Production
+ * wires the opaque session token middleware instead.
  *
  * @param _req - Incoming request.
  * @param res - Outgoing response.

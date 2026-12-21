@@ -3,6 +3,7 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import type { AppointmentStatusesRouterDependencies } from './appointments/appointment-status.routes';
 import type { AppointmentsRouterDependencies } from './appointments/appointment.routes';
+import type { AuthRouterDependencies } from './auth/auth.routes';
 import type { PaymentMethodsRouterDependencies } from './billing/payment-method.routes';
 import type { PaymentStatusesRouterDependencies } from './billing/payment-status.routes';
 import type { RenderedServicesRouterDependencies } from './billing/rendered-service.routes';
@@ -15,6 +16,7 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { createV1Router } from './routes/v1';
 import type { DatabaseHealthCheck } from './routes/v1/health.routes';
 import type { StoresRouterDependencies } from './stores/store.routes';
+import type { UsersRouterDependencies } from './users/user.routes';
 
 const PAYLOAD_LIMIT = '100kb';
 
@@ -30,6 +32,8 @@ export interface AppDependencies {
   paymentStatuses?: PaymentStatusesRouterDependencies;
   paymentMethods?: PaymentMethodsRouterDependencies;
   stores?: StoresRouterDependencies;
+  auth?: AuthRouterDependencies;
+  users?: UsersRouterDependencies;
 }
 
 /**
@@ -51,6 +55,8 @@ export function createApp({
   paymentStatuses,
   paymentMethods,
   stores,
+  auth,
+  users,
 }: AppDependencies): Express {
   const app = express();
 
@@ -72,6 +78,8 @@ export function createApp({
       paymentStatuses,
       paymentMethods,
       stores,
+      auth,
+      users,
     ),
   );
   app.use(notFoundHandler);

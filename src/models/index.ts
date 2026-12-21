@@ -6,13 +6,21 @@ import { PaymentMethod, definePaymentMethodModel } from './payment-method.model'
 import { PaymentStatus, definePaymentStatusModel } from './payment-status.model';
 import { Payment, definePaymentModel } from './payment.model';
 import { RenderedService, defineRenderedServiceModel } from './rendered-service.model';
+import { Role, defineRoleModel } from './role.model';
 import { Service, defineServiceModel } from './service.model';
 import { ServiceCategory, defineServiceCategoryModel } from './service-category.model';
 import { Store, defineStoreModel } from './store.model';
 import { UserClient, defineUserClientModel } from './user-client.model';
+import { UserRole, defineUserRoleModel } from './user-role.model';
+import { UserSession, defineUserSessionModel } from './user-session.model';
+import { User, defineUserModel } from './user.model';
 
 export interface DatabaseModels {
   Store: ModelStatic<Store>;
+  Role: ModelStatic<Role>;
+  User: ModelStatic<User>;
+  UserRole: ModelStatic<UserRole>;
+  UserSession: ModelStatic<UserSession>;
   Client: ModelStatic<Client>;
   UserClient: ModelStatic<UserClient>;
   ServiceCategory: ModelStatic<ServiceCategory>;
@@ -33,6 +41,10 @@ export interface DatabaseModels {
  */
 export function defineModels(sequelize: Sequelize): DatabaseModels {
   const StoreModel = defineStoreModel(sequelize);
+  const RoleModel = defineRoleModel(sequelize);
+  const UserModel = defineUserModel(sequelize);
+  const UserRoleModel = defineUserRoleModel(sequelize);
+  const UserSessionModel = defineUserSessionModel(sequelize);
   const ClientModel = defineClientModel(sequelize);
   const UserClientModel = defineUserClientModel(sequelize);
   const ServiceCategoryModel = defineServiceCategoryModel(sequelize);
@@ -44,6 +56,17 @@ export function defineModels(sequelize: Sequelize): DatabaseModels {
   const RenderedServiceModel = defineRenderedServiceModel(sequelize);
   const PaymentModel = definePaymentModel(sequelize);
 
+  StoreModel.hasMany(UserModel, { foreignKey: 'storeId', as: 'users' });
+  UserModel.belongsTo(StoreModel, { foreignKey: 'storeId', as: 'store' });
+
+  UserModel.hasMany(UserRoleModel, { foreignKey: 'userId', as: 'userRoles' });
+  UserRoleModel.belongsTo(UserModel, { foreignKey: 'userId', as: 'user' });
+  RoleModel.hasMany(UserRoleModel, { foreignKey: 'roleId', as: 'userRoles' });
+  UserRoleModel.belongsTo(RoleModel, { foreignKey: 'roleId', as: 'role' });
+
+  UserModel.hasMany(UserSessionModel, { foreignKey: 'userId', as: 'sessions' });
+  UserSessionModel.belongsTo(UserModel, { foreignKey: 'userId', as: 'user' });
+
   ClientModel.hasMany(UserClientModel, {
     foreignKey: 'clientId',
     as: 'userLinks',
@@ -52,6 +75,8 @@ export function defineModels(sequelize: Sequelize): DatabaseModels {
     foreignKey: 'clientId',
     as: 'client',
   });
+  UserModel.hasMany(UserClientModel, { foreignKey: 'userId', as: 'clientLinks' });
+  UserClientModel.belongsTo(UserModel, { foreignKey: 'userId', as: 'user' });
 
   ServiceCategoryModel.hasMany(ServiceModel, {
     foreignKey: 'categoryId',
@@ -119,6 +144,10 @@ export function defineModels(sequelize: Sequelize): DatabaseModels {
 
   return {
     Store: StoreModel,
+    Role: RoleModel,
+    User: UserModel,
+    UserRole: UserRoleModel,
+    UserSession: UserSessionModel,
     Client: ClientModel,
     UserClient: UserClientModel,
     ServiceCategory: ServiceCategoryModel,

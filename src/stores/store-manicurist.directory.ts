@@ -3,8 +3,9 @@ import type { StoreManicuristSummary } from './store.types';
 /**
  * Directory port used to list active manicurists assigned to a store.
  *
- * The `users` and `user_roles` tables are delivered by issue #6. Until then
- * production uses the fail-closed implementation returning an empty list.
+ * Production uses `SequelizeStoreManicuristDirectory` backed by
+ * `users`/`user_roles`; the fail-closed implementation remains for isolated
+ * tests that do not need user data.
  */
 export interface StoreManicuristDirectory {
   /**
@@ -17,12 +18,11 @@ export interface StoreManicuristDirectory {
 }
 
 /**
- * Fail-closed store manicurist directory used until issue #6 creates
- * `users` and `user_roles`.
+ * Legacy fail-closed store manicurist directory kept for isolated tests.
  */
 export class FailClosedStoreManicuristDirectory implements StoreManicuristDirectory {
   /**
-   * Returns no manicurists until the real user tables exist.
+   * Returns an empty list when no directory data is wired.
    *
    * @param _storeId - Store identifier.
    * @returns Always an empty list.

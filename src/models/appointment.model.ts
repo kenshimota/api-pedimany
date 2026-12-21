@@ -23,8 +23,8 @@ export type AppointmentCreationAttributes = Optional<
 /**
  * Sequelize model for the `appointments` table.
  *
- * The user identifier columns have no foreign key to `users` until issue #6
- * creates that table.
+ * `manicurist_id`, `requested_by_user_id` and `approved_by_user_id` reference
+ * `users(id)`.
  */
 export class Appointment
   extends Model<AppointmentAttributes, AppointmentCreationAttributes>

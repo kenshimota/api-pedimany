@@ -16,7 +16,7 @@ export interface StoresRouterDependencies {
  * Builds the `/api/v1/stores` router with base authentication and role scope.
  *
  * When no authentication middleware is provided, every request fails closed
- * with 401 until issue #6 supplies real session authentication.
+ * with 401; production supplies the real bearer session middleware.
  *
  * @param dependencies - Store, service repositories, manicurist port and optional auth.
  * @returns Express router for store management and active store exposure.

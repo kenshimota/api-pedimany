@@ -26,7 +26,7 @@ export interface AppointmentsRouterDependencies {
  * Builds the `/api/v1/appointments` router with base authentication and role scope.
  *
  * When no authentication middleware is provided, every request fails closed
- * with 401 until issue #6 supplies real session authentication.
+ * with 401; production supplies the real bearer session middleware.
  *
  * @param dependencies - Appointment repositories, directory port and optional auth.
  * @returns Express router for appointment management.
