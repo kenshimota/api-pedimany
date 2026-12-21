@@ -142,12 +142,7 @@ export class StoreService {
   ): Promise<StoreRecord> {
     assertStoreAdminAccess(actor);
     const id = parseStoreId(rawId);
-    const existing = await this.dependencies.repository.findById(id);
-
-    if (!existing) {
-      throw createStoreNotFoundError();
-    }
-
+    await this.loadStoreOrThrow(id);
     const input = parseUpdateStoreInput(payload);
     const updated = await this.dependencies.repository.update(id, input);
 
@@ -168,12 +163,7 @@ export class StoreService {
   public async deactivate(actor: AuthenticatedActor, rawId: unknown): Promise<StoreRecord> {
     assertStoreAdminAccess(actor);
     const id = parseStoreId(rawId);
-    const existing = await this.dependencies.repository.findById(id);
-
-    if (!existing) {
-      throw createStoreNotFoundError();
-    }
-
+    await this.loadStoreOrThrow(id);
     const deactivated = await this.dependencies.repository.deactivate(id);
 
     if (!deactivated) {
@@ -184,6 +174,22 @@ export class StoreService {
   }
 
   /**
+   * Loads a store by identifier or throws the not-found error when absent.
+   *
+   * @param id - Store identifier.
+   * @returns Existing store record.
+   */
+  private async loadStoreOrThrow(id: number): Promise<StoreRecord> {
+    const store = await this.dependencies.repository.findById(id);
+
+    if (!store) {
+      throw createStoreNotFoundError();
+    }
+
+    return store;
+  }
+
+  /**
    * Loads a store and hides inactive stores from non-admin actors as 404.
    *
    * @param actor - Authenticated actor.
@@ -191,9 +197,9 @@ export class StoreService {
    * @returns Visible store record.
    */
   private async findVisible(actor: AuthenticatedActor, rawId: unknown): Promise<StoreRecord> {
-    const store = await this.dependencies.repository.findById(parseStoreId(rawId));
+    const store = await this.loadStoreOrThrow(parseStoreId(rawId));
 
-    if (!store || (!isStoreAdmin(actor) && !store.active)) {
+    if (!isStoreAdmin(actor) && !store.active) {
       throw createStoreNotFoundError();
     }
 

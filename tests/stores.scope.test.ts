@@ -2,73 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import request from 'supertest';
 import { buildActor } from './helpers/clientTestApp';
-import { InMemoryServiceRepository } from './helpers/fakeServiceRepository';
-import { InMemoryStoreManicuristDirectory } from './helpers/fakeStoreManicuristDirectory';
-import { InMemoryStoreRepository } from './helpers/fakeStoreRepository';
 import { createStoreTestApp } from './helpers/storeTestApp';
-
-interface StoreScopeWorld {
-  storeRepository: InMemoryStoreRepository;
-  serviceRepository: InMemoryServiceRepository;
-  manicuristDirectory: InMemoryStoreManicuristDirectory;
-}
-
-/**
- * Builds an in-memory store scope world with one active and one inactive store.
- *
- * @returns Fake repositories and directory.
- */
-function createScopeWorld(): StoreScopeWorld {
-  const storeRepository = new InMemoryStoreRepository();
-  const serviceRepository = new InMemoryServiceRepository();
-  const manicuristDirectory = new InMemoryStoreManicuristDirectory();
-
-  storeRepository.seedStore({
-    id: 1,
-    name: 'Sucursal Centro',
-    address: 'Av. Central 100',
-    phone: '5512345678',
-  });
-  storeRepository.seedStore({
-    id: 2,
-    name: 'Sucursal Norte',
-    address: 'Calle Norte 200',
-    phone: '5598765432',
-    active: false,
-  });
-  serviceRepository.seedService({
-    id: 1,
-    storeId: 1,
-    categoryId: 1,
-    name: 'Manicura',
-    priceCents: 10000,
-    durationMinutes: 45,
-  });
-  serviceRepository.seedService({
-    id: 2,
-    storeId: 1,
-    categoryId: 1,
-    name: 'Manicura antigua',
-    priceCents: 9000,
-    durationMinutes: 40,
-    active: false,
-  });
-  serviceRepository.seedService({
-    id: 3,
-    storeId: 2,
-    categoryId: 1,
-    name: 'Pedicura',
-    priceCents: 20000,
-    durationMinutes: 60,
-  });
-  manicuristDirectory.register(1, { id: 10, fullName: 'Ana Manicurista' });
-  manicuristDirectory.register(2, { id: 20, fullName: 'Luz Manicurista' });
-
-  return { storeRepository, serviceRepository, manicuristDirectory };
-}
+import { createStoreWorld } from './helpers/storeWorld';
 
 test('clients list only active stores with public fields and active catalog', async () => {
-  const world = createScopeWorld();
+  const world = createStoreWorld();
   const client = buildActor({ id: 30, roles: ['client'], storeId: null, clientIds: [1] });
   const app = createStoreTestApp({ ...world, actor: client });
 
@@ -113,7 +51,7 @@ test('clients list only active stores with public fields and active catalog', as
 });
 
 test('non-admin actors cannot write stores or query inactive ones', async () => {
-  const world = createScopeWorld();
+  const world = createStoreWorld();
 
   for (const actor of [
     buildActor({ id: 10, roles: ['manicurist'], storeId: 1 }),
@@ -141,7 +79,7 @@ test('non-admin actors cannot write stores or query inactive ones', async () => 
 });
 
 test('manicurists see active store catalog without leaking inactive records', async () => {
-  const world = createScopeWorld();
+  const world = createStoreWorld();
   const manicurist = buildActor({ id: 10, roles: ['manicurist'], storeId: 1 });
   const app = createStoreTestApp({ ...world, actor: manicurist });
 
@@ -162,7 +100,7 @@ test('manicurists see active store catalog without leaking inactive records', as
 });
 
 test('admins keep full store fields and visibility of inactive stores', async () => {
-  const world = createScopeWorld();
+  const world = createStoreWorld();
   const admin = buildActor({ id: 1, roles: ['admin'], storeId: null });
   const app = createStoreTestApp({ ...world, actor: admin });
 

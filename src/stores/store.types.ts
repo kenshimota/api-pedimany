@@ -50,11 +50,7 @@ export interface UpdateStoreData {
   active?: boolean;
 }
 
-export interface CreateStoreInput {
-  name: string;
-  address: string | null;
-  phone: string | null;
-}
+export type CreateStoreInput = CreateStoreData;
 
 export type UpdateStoreInput = UpdateStoreData;
 

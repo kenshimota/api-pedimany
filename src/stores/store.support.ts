@@ -3,9 +3,7 @@ import type { ServiceRecord } from '../catalog/service.types';
 import { HttpError } from '../errors/httpError';
 import { isStoreAdmin } from './store.policy';
 import type {
-  PublicStoreDetail,
   PublicStoreRecord,
-  StoreDetail,
   StoreDetailView,
   StoreManicuristSummary,
   StoreRecord,
@@ -64,11 +62,6 @@ export function toStoreDetailView(
   manicurists: StoreManicuristSummary[],
   services: ServiceRecord[],
 ): StoreDetailView {
-  if (isStoreAdmin(actor)) {
-    const detail: StoreDetail = { ...store, manicurists, services };
-    return detail;
-  }
-
-  const detail: PublicStoreDetail = { ...toPublicStore(store), manicurists, services };
-  return detail;
+  const base = isStoreAdmin(actor) ? store : toPublicStore(store);
+  return { ...base, manicurists, services };
 }
