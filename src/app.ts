@@ -1,6 +1,8 @@
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
+import type { AppointmentStatusesRouterDependencies } from './appointments/appointment-status.routes';
+import type { AppointmentsRouterDependencies } from './appointments/appointment.routes';
 import type { ServiceCategoriesRouterDependencies } from './catalog/category.routes';
 import type { ServicesRouterDependencies } from './catalog/service.routes';
 import type { ClientsRouterDependencies } from './clients/client.routes';
@@ -18,6 +20,8 @@ export interface AppDependencies {
   clients?: ClientsRouterDependencies;
   serviceCategories?: ServiceCategoriesRouterDependencies;
   services?: ServicesRouterDependencies;
+  appointments?: AppointmentsRouterDependencies;
+  appointmentStatuses?: AppointmentStatusesRouterDependencies;
 }
 
 /**
@@ -33,6 +37,8 @@ export function createApp({
   clients,
   serviceCategories,
   services,
+  appointments,
+  appointmentStatuses,
 }: AppDependencies): Express {
   const app = express();
 
@@ -41,7 +47,17 @@ export function createApp({
   app.use(cors(createCorsOptions(env)));
   app.use(express.json({ limit: PAYLOAD_LIMIT }));
   app.use(express.urlencoded({ extended: false, limit: PAYLOAD_LIMIT }));
-  app.use('/api/v1', createV1Router(checkDatabase, clients, serviceCategories, services));
+  app.use(
+    '/api/v1',
+    createV1Router(
+      checkDatabase,
+      clients,
+      serviceCategories,
+      services,
+      appointments,
+      appointmentStatuses,
+    ),
+  );
   app.use(notFoundHandler);
   app.use(errorHandler);
 

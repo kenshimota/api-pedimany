@@ -134,6 +134,55 @@ Copiar esta sección al añadir cada tabla, indicando la migración que la crea 
 | `created_at`       | `timestamptz`  | no   | `now()`   | Fecha de creación                    | —                         |
 | `updated_at`       | `timestamptz`  | no   | `now()`   | Última actualización                 | —                         |
 
+### `appointment_statuses`
+
+- **Migración:** `src/database/migrations/20261220000007-create-appointment-statuses.js`.
+- **Descripción:** catálogo de estados de cita (sin `ENUM`). Cada cita referencia un estado mediante `appointments.status_id`.
+- **Índices y restricciones:** PK `id`; `UNIQUE (name)` (`appointment_statuses_name_unique`).
+- **Modelo Sequelize:** `src/models/appointment-status.model.ts` (`defineAppointmentStatusModel`).
+- **Seeders:** `src/database/seeders/20261220000009-seed-appointment-statuses.js` inserta de forma idempotente `requested`, `approved`, `completed`, `cancelled` y `no_show`.
+
+| Columna      | Tipo SQL       | Nulo | Default   | Descripción                       | Referencia |
+| ------------ | -------------- | ---- | --------- | --------------------------------- | ---------- |
+| `id`         | `integer`      | no   | secuencia | Clave primaria                    | —          |
+| `name`       | `varchar(50)`  | no   | —         | Nombre único del estado de cita   | —          |
+| `created_at` | `timestamptz`  | no   | `now()`   | Fecha de creación                 | —          |
+| `updated_at` | `timestamptz`  | no   | `now()`   | Última actualización              | —          |
+
+### `appointments`
+
+- **Migración:** `src/database/migrations/20261220000008-create-appointments.js`; migración complementaria: `src/database/migrations/20261220000010-add-appointments-approved-check.js`.
+- **Descripción:** citas de manicura por tienda. Cada cita referencia una tienda, una ficha de clienta, un servicio, una manicurista asignada, el usuario solicitante y un estado de `appointment_statuses`. La clienta, el servicio y la manicurista deben pertenecer a la misma tienda; esta pertenencia se valida en la capa de aplicación.
+- **Índices y restricciones:** PK `id`; FKs `store_id` -> `stores(id)`, `client_id` -> `clients(id)`, `service_id` -> `services(id)` y `status_id` -> `appointment_statuses(id)`, todas con `ON UPDATE CASCADE` y `ON DELETE RESTRICT`; `CHECK (ends_at > starts_at)` (`appointments_time_range_check`); `CHECK (approved_by_user_id IS NULL OR approved_by_user_id = manicurist_id)` (`appointments_approved_by_matches_manicurist_check`, añadido por la migración `20261220000010`); índices `appointments_store_id_starts_at_idx` sobre `(store_id, starts_at)`, `appointments_manicurist_id_starts_at_idx` sobre `(manicurist_id, starts_at)`, `appointments_client_id_starts_at_idx` sobre `(client_id, starts_at)` y `appointments_status_id_idx` sobre `status_id`.
+- **FKs pendientes de #6:** `manicurist_id`, `requested_by_user_id` y `approved_by_user_id` son columnas `integer` (la última nullable) sin FK a `users` porque la tabla `users` pertenece al issue #6 (`006-autenticacion-usuarios`). #6 debe añadir las FK a `users(id)` y el índice correspondiente cuando cree esa tabla.
+- **Relaciones:** `appointments.status_id` referencia `appointment_statuses.id`; `appointments.store_id`, `client_id` y `service_id` referencian `stores.id`, `clients.id` y `services.id` respectivamente. `appointments.id` será referenciado por `rendered_services.appointment_id` (issue #5). El modelo Sequelize también declara asociaciones `status`, `client` y `service`.
+- **Modelo Sequelize:** `src/models/appointment.model.ts` (`defineAppointmentModel`). Los campos de API se exponen en camelCase (`storeId`, `clientId`, `serviceId`, `manicuristId`, `requestedByUserId`, `statusId`, `status`, `approvedAt`, `approvedByUserId`, `startsAt`, `endsAt`, `notes`) y aceptan alias snake_case en las solicitudes.
+- **Reglas de negocio y seguridad:**
+  - **UTC y duración:** `starts_at` y `ends_at` son `timestamptz`. La API exige ISO-8601 con zona horaria explícita, normaliza a UTC y calcula `ends_at = starts_at + services.duration_minutes`. El filtro `date` y los límites con solo fecha (`from`/`to`) se interpretan como día UTC completo. La zona horaria configurable por tienda queda pendiente del issue #7 (tiendas); #7 debe definirla y ajustar la interpretación de fechas.
+  - **Solapamientos:** se rechazan citas que se solapen en la misma tienda y manicurista usando intervalos semiabiertos `[starts_at, ends_at)`, ignorando citas en estado `cancelled`. El repositorio Sequelize ejecuta la comprobación y el alta/actualización en una transacción con bloqueo `pg_advisory_xact_lock(store_id, manicurist_id)` para evitar carreras; en actualizaciones se excluye la propia cita. Un conflicto responde `409` con código `APPOINTMENT_OVERLAP`.
+  - **Máquina de estados:** `requested` puede pasar a `approved` solo mediante `POST /api/v1/appointments/:id/approve` (exclusivo de la manicurista asignada: `actor.id = manicurist_id`, rol `manicurist` y misma tienda) y a `cancelled` mediante `reject` o `PATCH .../status`. `approved` puede pasar a `completed`, `cancelled` o `no_show` mediante `PATCH .../status`. `completed`, `cancelled` y `no_show` son terminales. El endpoint genérico de estado no permite aprobar. Transiciones inválidas responden `409 INVALID_STATUS_TRANSITION`; el catálogo inválido responde `400 INVALID_STATUS`.
+  - **Origen y aprobación:** una clienta vinculada (`user_clients`/`actor.clientIds`) crea la cita en `requested` sin `approved_at` ni `approved_by_user_id`; el personal (`admin` o `manicurist` de la tienda) la crea en `approved` registrando `approved_at` y `approved_by_user_id = manicurist_id` asignada. `requested_by_user_id` guarda siempre al actor que crea la cita. Para una clienta, la API valida primero que `clientId` esté en `actor.clientIds` y responde `403` uniforme para cualquier ficha no vinculada antes de consultar la ficha o la tienda. La restricción `appointments_approved_by_matches_manicurist_check` garantiza que `approved_by_user_id` sea nulo o igual a `manicurist_id`; por eso no se permite cambiar `manicurist_id` en citas `approved` (`409 APPOINTMENT_MANICURIST_LOCKED`).
+  - **Directorio de manicuristas:** la pertenencia y el rol de la manicurista se validan mediante el puerto `ManicuristDirectory`. En producción `server.ts` inyecta `FailClosedManicuristDirectory` (siempre `false`) hasta que #6 cree `users`/`user_roles` y cablee la consulta real (`rol manicurist` y `users.store_id = store_id`).
+  - **Alcance:** `admin` accede globalmente; `manicurist` solo a su tienda; `client` solo a citas de sus fichas vinculadas (`actor.clientIds`) en cualquiera de sus tiendas. Las citas fuera de alcance se ocultan con `404`; las rutas usan autenticación fail-closed (`401`) hasta #6, `Cache-Control: no-store` y nunca confían en cabeceras de identidad.
+  - **Edición:** `PATCH /api/v1/appointments/:id` solo admite a `admin` o a la manicurista actualmente asignada de la tienda (`actor.id = manicurist_id` y misma tienda); otro personal de la tienda recibe `403` y personal de otra tienda `404`. Solo se editan citas `requested`/`approved`, no se permite cambiar `storeId` ni `clientId` (se rechazan como campos desconocidos), no se permite cambiar `manicuristId` en citas `approved` (`409 APPOINTMENT_MANICURIST_LOCKED`) y la actualización envía `expectedStatusId` para detectar cambios concurrentes de estado en transacción. Las citas terminales responden `409 APPOINTMENT_NOT_EDITABLE`.
+
+| Columna                | Tipo SQL       | Nulo | Default   | Descripción                              | Referencia                              |
+| ---------------------- | -------------- | ---- | --------- | ---------------------------------------- | --------------------------------------- |
+| `id`                   | `integer`      | no   | secuencia | Clave primaria                           | —                                       |
+| `store_id`             | `integer`      | no   | —         | Tienda de la cita                        | `stores(id)`                            |
+| `client_id`            | `integer`      | no   | —         | Ficha de clienta de la misma tienda      | `clients(id)`                           |
+| `service_id`           | `integer`      | no   | —         | Servicio de la misma tienda              | `services(id)`                          |
+| `manicurist_id`        | `integer`      | no   | —         | Manicurista asignada (rol `manicurist`)  | `users(id)` en issue #6                 |
+| `requested_by_user_id` | `integer`      | no   | —         | Usuario que solicitó o agendó la cita    | `users(id)` en issue #6                 |
+| `status_id`            | `integer`      | no   | —         | Estado de la cita                        | `appointment_statuses(id)`              |
+| `approved_at`          | `timestamptz`  | sí   | —         | Fecha UTC de aprobación                  | —                                       |
+| `approved_by_user_id`  | `integer`      | sí   | —         | Manicurista que aprobó (`manicurist_id`) | `users(id)` en issue #6                 |
+| `starts_at`            | `timestamptz`  | no   | —         | Inicio de la cita en UTC                 | —                                       |
+| `ends_at`              | `timestamptz`  | no   | —         | Fin calculado en UTC (`> starts_at`)     | —                                       |
+| `notes`                | `text`         | sí   | —         | Notas de la cita                         | —                                       |
+| `created_at`           | `timestamptz`  | no   | `now()`   | Fecha de creación                        | —                                       |
+| `updated_at`           | `timestamptz`  | no   | `now()`   | Última actualización                     | —                                       |
+
 ### Nota de seguridad del catálogo
 
 - Las rutas `/api/v1/service-categories` y `/api/v1/services` usan autenticación fail-closed (`401`) hasta el issue #6 y no confían en cabeceras de identidad.

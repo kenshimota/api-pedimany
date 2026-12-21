@@ -56,8 +56,17 @@ API TypeScript con Express, Sequelize y PostgreSQL para agendar citas de manicur
   - `GET /api/v1/services/:id`: detalle.
   - `PATCH /api/v1/services/:id`: actualiza campos del servicio; no permite cambiar `storeId`.
   - `DELETE /api/v1/services/:id`: baja lógica (`active: false`).
-- Las respuestas de error usan `{ "error": { "code", "message" } }`; los duplicados de teléfono/email en una tienda y los nombres duplicados de categoría/servicio responden `409` con código específico; tienda o categoría inexistente responde `400`.
-- **Autenticación base:** hasta el issue #6, el middleware de `/api/v1/clients`, `/api/v1/service-categories` y `/api/v1/services` deniega todas las solicitudes con `401` (fail-closed); no se confía en cabeceras de identidad. La política base ya contempla `admin`, `manicurist` acotado a su tienda y `client` limitado a sus fichas vinculadas/lectura de catálogo activo.
+- Citas bajo `/api/v1/appointments` y catálogo de estados en `/api/v1/appointment-statuses` (alias `/api/v1/appointments/statuses`):
+  - `GET /api/v1/appointment-statuses`: catálogo de solo lectura (`requested`, `approved`, `completed`, `cancelled`, `no_show`).
+  - `POST /api/v1/appointments`: crea una cita con `storeId`/`store_id`, `clientId`/`client_id`, `serviceId`/`service_id`, `manicuristId`/`manicurist_id`, `startsAt`/`starts_at` (ISO-8601 con zona horaria) y `notes` opcional. Una clienta vinculada crea en estado `requested`; `admin` o `manicurist` de la tienda crean en `approved`. Calcula `endsAt` en UTC con la duración del servicio y rechaza fechas pasadas, referencias de otra tienda y solapamientos (`409 APPOINTMENT_OVERLAP`).
+  - `GET /api/v1/appointments`: lista con filtros `storeId`/`store_id`, `clientId`/`client_id`, `manicuristId`/`manicurist_id`, `status` o `statusId`/`status_id`, `date` (día UTC) o `from`/`to`, `page` y `pageSize`/`page_size`. `admin` ve todo, `manicurist` su tienda y `client` solo sus fichas vinculadas.
+  - `GET /api/v1/appointments/:id`: detalle; las citas fuera de alcance responden `404`.
+  - `PATCH /api/v1/appointments/:id`: reprograma o cambia `serviceId`, `manicuristId`, `startsAt` o `notes`; solo `admin` o la manicurista asignada de la tienda y citas `requested`/`approved`; no permite cambiar `storeId`/`clientId` ni `manicuristId` en citas `approved` (`409 APPOINTMENT_MANICURIST_LOCKED`); revalida solapamientos excluyendo la propia cita.
+  - `POST /api/v1/appointments/:id/approve`: solo la manicurista asignada puede aprobar una solicitud `requested` (cualquier otra persona recibe `403`); registra `approved_at` y `approved_by_user_id`.
+  - `POST /api/v1/appointments/:id/reject`: rechaza una solicitud `requested` pasándola a `cancelled` (manicurista asignada de la misma tienda o staff con acceso a la tienda).
+  - `PATCH /api/v1/appointments/:id/status`: cambios genéricos permitidos (`requested -> cancelled`; `approved -> completed|cancelled|no_show`; terminales no salen); aprobar debe hacerse por `/approve`.
+- Las respuestas de error usan `{ "error": { "code", "message" } }`; los duplicados de teléfono/email en una tienda y los nombres duplicados de categoría/servicio responden `409` con código específico; tienda o categoría inexistente responde `400`; referencias inválidas de cita responden `400` (`INVALID_CLIENT`, `INVALID_SERVICE`, `INVALID_MANICURIST`) y conflictos de cita `409` (`APPOINTMENT_OVERLAP`, `INVALID_STATUS_TRANSITION`, `APPOINTMENT_NOT_EDITABLE`, `APPOINTMENT_MANICURIST_LOCKED`).
+- **Autenticación base:** hasta el issue #6, el middleware de `/api/v1/clients`, `/api/v1/service-categories`, `/api/v1/services`, `/api/v1/appointments` y `/api/v1/appointment-statuses` deniega todas las solicitudes con `401` (fail-closed); no se confía en cabeceras de identidad. La política base ya contempla `admin`, `manicurist` acotado a su tienda y `client` limitado a sus fichas vinculadas/lectura de catálogo activo. La validación de manicuristas usa el puerto `ManicuristDirectory`; en producción queda fail-closed hasta que #6 cablee la implementación basada en `users`/`user_roles` y añada las FKs de usuario en `appointments`.
 
 ## Scripts
 
@@ -84,8 +93,9 @@ API TypeScript con Express, Sequelize y PostgreSQL para agendar citas de manicur
 - `src/middleware/`: manejo seguro de errores y 404.
 - `src/clients/`: validación, política de alcance, servicio, repositorio Sequelize y rutas de clientas.
 - `src/catalog/`: validación, políticas de alcance, servicios, repositorios Sequelize y rutas de categorías y servicios.
+- `src/appointments/`: validación, máquina de estados, políticas de alcance, directorio de manicuristas, servicios, repositorios Sequelize y rutas de citas y estados.
 - `src/auth/`: tipos de actor autenticado y middleware base fail-closed (se completa en #6).
-- `src/models/`: modelos Sequelize (`clients`, `user_clients`, `service_categories` y `services`).
+- `src/models/`: modelos Sequelize (`clients`, `user_clients`, `service_categories`, `services`, `appointment_statuses` y `appointments`).
 - `docs/database.md`: diccionario de tablas y convenciones de base de datos.
 - `tests/`: pruebas automatizadas.
 

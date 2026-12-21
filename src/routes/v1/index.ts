@@ -1,5 +1,13 @@
 import { Router } from 'express';
 import {
+  createAppointmentStatusesRouter,
+  type AppointmentStatusesRouterDependencies,
+} from '../../appointments/appointment-status.routes';
+import {
+  createAppointmentsRouter,
+  type AppointmentsRouterDependencies,
+} from '../../appointments/appointment.routes';
+import {
   createServiceCategoriesRouter,
   type ServiceCategoriesRouterDependencies,
 } from '../../catalog/category.routes';
@@ -17,6 +25,8 @@ import { type DatabaseHealthCheck, createHealthRouter } from './health.routes';
  * @param clients - Optional clients router dependencies.
  * @param serviceCategories - Optional service categories router dependencies.
  * @param services - Optional services router dependencies.
+ * @param appointments - Optional appointments router dependencies.
+ * @param appointmentStatuses - Optional appointment status router dependencies.
  * @returns Express router mounted under /api/v1.
  */
 export function createV1Router(
@@ -24,6 +34,8 @@ export function createV1Router(
   clients?: ClientsRouterDependencies,
   serviceCategories?: ServiceCategoriesRouterDependencies,
   services?: ServicesRouterDependencies,
+  appointments?: AppointmentsRouterDependencies,
+  appointmentStatuses?: AppointmentStatusesRouterDependencies,
 ): Router {
   const router = Router();
 
@@ -39,6 +51,14 @@ export function createV1Router(
 
   if (services) {
     router.use('/services', createServicesRouter(services));
+  }
+
+  if (appointments) {
+    router.use('/appointments', createAppointmentsRouter(appointments));
+  }
+
+  if (appointmentStatuses) {
+    router.use('/appointment-statuses', createAppointmentStatusesRouter(appointmentStatuses));
   }
 
   return router;

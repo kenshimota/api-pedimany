@@ -1,6 +1,9 @@
 import type { Server } from 'node:http';
 import type { Sequelize } from 'sequelize';
 import { createApp } from './app';
+import { FailClosedManicuristDirectory } from './appointments/manicurist.directory';
+import { SequelizeAppointmentStatusRepository } from './appointments/sequelize.appointment-status.repository';
+import { SequelizeAppointmentRepository } from './appointments/sequelize.appointment.repository';
 import { denyUnauthenticated } from './auth/actor';
 import { SequelizeServiceCategoryRepository } from './catalog/sequelize.category.repository';
 import { SequelizeServiceRepository } from './catalog/sequelize.service.repository';
@@ -63,6 +66,9 @@ async function startServer(): Promise<void> {
   const clientRepository = new SequelizeClientRepository(models);
   const serviceCategoryRepository = new SequelizeServiceCategoryRepository(models);
   const serviceRepository = new SequelizeServiceRepository(models);
+  const appointmentStatusRepository = new SequelizeAppointmentStatusRepository(models);
+  const appointmentRepository = new SequelizeAppointmentRepository(models);
+  const manicuristDirectory = new FailClosedManicuristDirectory();
   const app = createApp({
     env,
     checkDatabase: async () => {
@@ -78,6 +84,18 @@ async function startServer(): Promise<void> {
     },
     services: {
       repository: serviceRepository,
+      authenticate: denyUnauthenticated,
+    },
+    appointments: {
+      repository: appointmentRepository,
+      statusRepository: appointmentStatusRepository,
+      clientRepository,
+      serviceRepository,
+      manicuristDirectory,
+      authenticate: denyUnauthenticated,
+    },
+    appointmentStatuses: {
+      repository: appointmentStatusRepository,
       authenticate: denyUnauthenticated,
     },
   });
