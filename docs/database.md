@@ -95,3 +95,47 @@ Copiar esta sección al añadir cada tabla, indicando la migración que la crea 
 | `client_id`  | `integer`     | no   | —         | Ficha de clienta vinculada           | `clients(id)`                     |
 | `created_at` | `timestamptz` | no   | `now()`   | Fecha de creación                    | —                                 |
 | `updated_at` | `timestamptz` | no   | `now()`   | Última actualización                 | —                                 |
+
+### `service_categories`
+
+- **Migración:** `src/database/migrations/20261220000004-create-service-categories.js`.
+- **Descripción:** catálogo compartido de categorías de servicios de manicura (sin `ENUM`). Las categorías no pertenecen a una tienda concreta; los servicios de cada tienda las referencian. La baja lógica mediante `active = false` conserva el historial.
+- **Índices y restricciones:** PK `id`; `UNIQUE (name)` (`service_categories_name_unique`).
+- **Relaciones:** `service_categories.id` será referenciado por `services.category_id`.
+- **Modelo Sequelize:** `src/models/service-category.model.ts` (`defineServiceCategoryModel`).
+- **Seeders:** `src/database/seeders/20261220000006-seed-service-categories.js` inserta de forma idempotente las categorías iniciales propuestas, pendientes de validación con el usuario: `Manicura tradicional`, `Semipermanente`, `Acrílica` y `Pedicura`.
+
+| Columna      | Tipo SQL       | Nulo | Default   | Descripción                          | Referencia        |
+| ------------ | -------------- | ---- | --------- | ------------------------------------ | ----------------- |
+| `id`         | `integer`      | no   | secuencia | Clave primaria                       | —                 |
+| `name`       | `varchar(100)` | no   | —         | Nombre único de la categoría         | —                 |
+| `active`     | `boolean`      | no   | `true`    | Categoría activa (baja lógica)       | —                 |
+| `created_at` | `timestamptz`  | no   | `now()`   | Fecha de creación                    | —                 |
+| `updated_at` | `timestamptz`  | no   | `now()`   | Última actualización                 | —                 |
+
+### `services`
+
+- **Migración:** `src/database/migrations/20261220000005-create-services.js`.
+- **Descripción:** catálogo de servicios por tienda. Cada servicio define tienda, categoría, nombre, descripción corta, precio en centavos y duración en minutos. Los servicios con `active = false` no se ofrecen para nuevas citas, pero se conservan para el historial. El precio se almacena en centavos y la duración en minutos.
+- **Índices y restricciones:** PK `id`; FK `store_id` -> `stores(id)` con `ON UPDATE CASCADE` y `ON DELETE RESTRICT`; FK `category_id` -> `service_categories(id)` con `ON UPDATE CASCADE` y `ON DELETE RESTRICT`; `UNIQUE (store_id, name)` (`services_store_id_name_unique`); `CHECK (price_cents >= 0)` (`services_price_cents_non_negative`); `CHECK (duration_minutes > 0)` (`services_duration_minutes_positive`); índice `services_store_id_active_idx` sobre `(store_id, active)`; índice `services_category_id_idx` sobre `category_id`.
+- **Relaciones:** `services.store_id` referencia `stores.id` (tienda dueña del servicio y alcance operativo); `services.category_id` referencia `service_categories.id` (catálogo compartido). `services.id` será referenciado por las citas y servicios emitidos de los issues #4 y #5.
+- **Modelo Sequelize:** `src/models/service.model.ts` (`defineServiceModel`). Los campos de API se exponen en camelCase (`storeId`, `categoryId`, `priceCents`, `durationMinutes`) y aceptan alias snake_case en las solicitudes.
+
+| Columna            | Tipo SQL       | Nulo | Default   | Descripción                          | Referencia                |
+| ------------------ | -------------- | ---- | --------- | ------------------------------------ | ------------------------- |
+| `id`               | `integer`      | no   | secuencia | Clave primaria                       | —                         |
+| `store_id`         | `integer`      | no   | —         | Tienda dueña del servicio            | `stores(id)`              |
+| `category_id`      | `integer`      | no   | —         | Categoría del servicio               | `service_categories(id)`  |
+| `name`             | `varchar(150)` | no   | —         | Nombre único dentro de la tienda     | —                         |
+| `description`      | `text`         | sí   | —         | Descripción corta                    | —                         |
+| `price_cents`      | `integer`      | no   | —         | Precio en centavos (`>= 0`)          | —                         |
+| `duration_minutes` | `integer`      | no   | —         | Duración en minutos (`> 0`)          | —                         |
+| `active`           | `boolean`      | no   | `true`    | Servicio activo (baja lógica)        | —                         |
+| `created_at`       | `timestamptz`  | no   | `now()`   | Fecha de creación                    | —                         |
+| `updated_at`       | `timestamptz`  | no   | `now()`   | Última actualización                 | —                         |
+
+### Nota de seguridad del catálogo
+
+- Las rutas `/api/v1/service-categories` y `/api/v1/services` usan autenticación fail-closed (`401`) hasta el issue #6 y no confían en cabeceras de identidad.
+- La lectura autenticada queda disponible para `admin`, `manicurist` y `client`; respuesta con `Cache-Control: no-store`.
+- Las categorías son catálogo compartido: solo `admin` puede crearlas, actualizarlas o darlas de baja. Los servicios pueden ser gestionados por `admin` globalmente y por `manicurist` únicamente en su tienda; `client` no tiene escritura. El listado de servicios por defecto muestra solo activos; los inactivos solo son visibles/consultables para staff (`admin` o `manicurist`), mientras que `client` recibe `403` si intenta filtrar inactivos y `404` al consultar un registro inactivo.
