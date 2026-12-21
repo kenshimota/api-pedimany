@@ -82,6 +82,15 @@ API TypeScript con Express, Sequelize y PostgreSQL para agendar citas de manicur
 - Las respuestas de error usan `{ "error": { "code", "message" } }`; los duplicados de teléfono/email en una tienda y los nombres duplicados de categoría/servicio responden `409` con código específico; tienda o categoría inexistente responde `400`; referencias inválidas de cita responden `400` (`INVALID_CLIENT`, `INVALID_SERVICE`, `INVALID_MANICURIST`) y conflictos de cita `409` (`APPOINTMENT_OVERLAP`, `INVALID_STATUS_TRANSITION`, `APPOINTMENT_NOT_EDITABLE`, `APPOINTMENT_MANICURIST_LOCKED`). En servicios emitidos, referencias inválidas responden `400` (`INVALID_CLIENT`, `INVALID_SERVICE`, `INVALID_APPOINTMENT`, `INVALID_PAYMENT_METHOD`, `INVALID_PAYMENT_STATUS`, `INVALID_REFERENCE`) y conflictos de cobro `409` (`PAYMENT_EXCEEDS_BALANCE`).
 - **Autenticación y usuarios:** `POST /api/v1/auth/login` (email+contraseña, token bearer opaco con expiración y rate limiting atómico por IP y por cuenta/email con `Retry-After`), `POST /api/v1/auth/logout` (revoca la sesión actual), `GET /api/v1/auth/me` (perfil con `roles`, `storeId`/`store_id` y vínculos `userClients`), `GET /api/v1/auth/clients` (fichas vinculadas del usuario) y `POST /api/v1/auth/register` (rate limit por IP; cuenta `client` vinculada a fichas `clients` activas de tiendas distintas verificadas por teléfono y email no nulo, sin fichas ya vinculadas a otro usuario activo). El resto de rutas exige `Authorization: Bearer <token>` y responde `401` si no hay sesión válida, usuario inactivo o sesión expirada/revocada; no se confía en cabeceras de identidad. `/api/v1/users` permite CRUD solo a `admin` (roles múltiples, tienda obligatoria para `manicurist`, `client` sin tienda, vínculos `user_clients`, `super_admin` no asignable, alcance por tienda para admins con `store_id`, sin auto-cambio de roles/tienda y baja lógica con `DELETE` que bloquea citas futuras activas y revoca sesiones). El acceso a datos sigue el alcance de `admin`, `manicurist` (su tienda) y `client` (sus fichas vinculadas). `ManicuristDirectory` y `StoreManicuristDirectory` usan implementaciones Sequelize reales sobre `users`/`user_roles`.
 
+## Documentación de la API (Swagger)
+
+La documentación OpenAPI 3.0 está disponible públicamente en:
+
+- Swagger UI: `/api/docs`
+- Especificación JSON: `/api/docs.json`
+
+Incluye todos los endpoints versionados, esquemas de solicitud/respuesta, parámetros de consulta, códigos de error y autenticación bearer (`Authorize` con el token de `POST /api/v1/auth/login`).
+
 ## Scripts
 
 | Comando                                     | Descripción                                         |

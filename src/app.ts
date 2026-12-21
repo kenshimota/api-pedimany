@@ -12,6 +12,7 @@ import type { ServicesRouterDependencies } from './catalog/service.routes';
 import type { ClientsRouterDependencies } from './clients/client.routes';
 import { createCorsOptions } from './config/cors';
 import type { Env } from './config/env';
+import { createDocsRouter } from './docs/docs.routes';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { createV1Router } from './routes/v1';
 import type { DatabaseHealthCheck } from './routes/v1/health.routes';
@@ -70,6 +71,8 @@ export function createApp({
   app.set('trust proxy', false);
   app.use(helmet());
   app.use(cors(createCorsOptions(env)));
+  app.use('/api', createDocsRouter());
+  app.use(helmet());
   app.use(express.json({ limit: PAYLOAD_LIMIT }));
   app.use(express.urlencoded({ extended: false, limit: PAYLOAD_LIMIT }));
   app.use(
