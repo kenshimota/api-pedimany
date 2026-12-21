@@ -97,6 +97,15 @@ API TypeScript con Express, Sequelize y PostgreSQL para agendar citas de manicur
 | `npm run db:migrate` / `npm run db:migrate:undo` | Aplica o revierte migraciones con Sequelize CLI. |
 | `npm run db:create:if-missing`              | Crea la base configurada si todavía no existe.      |
 | `npm run db:seed` / `npm run db:seed:undo`  | Ejecuta o revierte seeders con Sequelize CLI.       |
+| `npm run create:super-admin`                | Pide email y contraseña (oculta) y crea un usuario `super_admin` activo. |
+
+Para crear el primer super administrador dentro del contenedor:
+
+```bash
+docker exec -it pedimany-api npm run create:super-admin
+```
+
+El comando valida el email y la contraseña, hashea la contraseña con bcrypt y crea el usuario con `store_id = NULL` y su vínculo en `user_roles` dentro de una transacción. Falla si ya existe un usuario con ese email.
 
 ## Pipeline de despliegue
 

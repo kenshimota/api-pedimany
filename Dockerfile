@@ -29,6 +29,7 @@ COPY --from=builder /app/src/config/sequelize.cjs ./src/config/sequelize.cjs
 COPY --from=builder /app/src/database/migrations ./src/database/migrations
 COPY --from=builder /app/src/database/seeders ./src/database/seeders
 COPY --from=builder /app/scripts/create-database.js ./scripts/create-database.js
+COPY --from=builder /app/scripts/create-super-admin.js ./scripts/create-super-admin.js
 
 USER node
 
