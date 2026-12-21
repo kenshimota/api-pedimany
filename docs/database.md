@@ -65,7 +65,7 @@ Copiar esta sección al añadir cada tabla, indicando la migración que la crea 
 - **Migración:** `src/database/migrations/20261220000002-create-clients.js`.
 - **Descripción:** fichas de clientas del salón. Cada ficha pertenece a una sola tienda (`store_id`), y una misma persona puede tener fichas independientes en tiendas distintas sin mezclar su historial. Una clienta puede existir sin usuario y vincularse más adelante a una o varias cuentas mediante `user_clients`, sin duplicar la ficha.
 - **Índices y restricciones:** PK `id`; FK `store_id` -> `stores(id)` con `ON UPDATE CASCADE` y `ON DELETE RESTRICT`; `UNIQUE (store_id, phone)` (`clients_store_id_phone_unique`); `UNIQUE (store_id, email)` (`clients_store_id_email_unique`), que en PostgreSQL permite repetir `email` nulo dentro de la misma tienda; índice `clients_store_id_idx` sobre `store_id`.
-- **Relaciones:** `clients.store_id` referencia `stores.id`. `clients.id` será referenciado por `appointments.client_id` (issue #4), `rendered_services.client_id` (issue #5) y `user_clients.client_id` (issue #6). La baja lógica mediante `active = false` conserva el historial de citas y servicios.
+- **Relaciones:** `clients.store_id` referencia `stores.id`. `clients.id` es referenciado por `appointments.client_id`, `rendered_services.client_id` y `user_clients.client_id`. La baja lógica mediante `active = false` conserva el historial de citas y servicios.
 - **Modelo Sequelize:** `src/models/client.model.ts` (`defineClientModel`). Los campos de API se exponen en camelCase (`storeId`, `fullName`) y aceptan alias snake_case en las solicitudes.
 
 | Columna      | Tipo SQL       | Nulo | Default   | Descripción                          | Referencia        |
@@ -118,7 +118,7 @@ Copiar esta sección al añadir cada tabla, indicando la migración que la crea 
 - **Migración:** `src/database/migrations/20261220000005-create-services.js`.
 - **Descripción:** catálogo de servicios por tienda. Cada servicio define tienda, categoría, nombre, descripción corta, precio en centavos y duración en minutos. Los servicios con `active = false` no se ofrecen para nuevas citas, pero se conservan para el historial. El precio se almacena en centavos y la duración en minutos.
 - **Índices y restricciones:** PK `id`; FK `store_id` -> `stores(id)` con `ON UPDATE CASCADE` y `ON DELETE RESTRICT`; FK `category_id` -> `service_categories(id)` con `ON UPDATE CASCADE` y `ON DELETE RESTRICT`; `UNIQUE (store_id, name)` (`services_store_id_name_unique`); `CHECK (price_cents >= 0)` (`services_price_cents_non_negative`); `CHECK (duration_minutes > 0)` (`services_duration_minutes_positive`); índice `services_store_id_active_idx` sobre `(store_id, active)`; índice `services_category_id_idx` sobre `category_id`.
-- **Relaciones:** `services.store_id` referencia `stores.id` (tienda dueña del servicio y alcance operativo); `services.category_id` referencia `service_categories.id` (catálogo compartido). `services.id` será referenciado por las citas y servicios emitidos de los issues #4 y #5.
+- **Relaciones:** `services.store_id` referencia `stores.id` (tienda dueña del servicio y alcance operativo); `services.category_id` referencia `service_categories.id` (catálogo compartido). `services.id` es referenciado por `appointments.service_id` y `rendered_services.service_id`.
 - **Modelo Sequelize:** `src/models/service.model.ts` (`defineServiceModel`). Los campos de API se exponen en camelCase (`storeId`, `categoryId`, `priceCents`, `durationMinutes`) y aceptan alias snake_case en las solicitudes.
 
 | Columna            | Tipo SQL       | Nulo | Default   | Descripción                          | Referencia                |
@@ -155,7 +155,7 @@ Copiar esta sección al añadir cada tabla, indicando la migración que la crea 
 - **Descripción:** citas de manicura por tienda. Cada cita referencia una tienda, una ficha de clienta, un servicio, una manicurista asignada, el usuario solicitante y un estado de `appointment_statuses`. La clienta, el servicio y la manicurista deben pertenecer a la misma tienda; esta pertenencia se valida en la capa de aplicación.
 - **Índices y restricciones:** PK `id`; FKs `store_id` -> `stores(id)`, `client_id` -> `clients(id)`, `service_id` -> `services(id)` y `status_id` -> `appointment_statuses(id)`, todas con `ON UPDATE CASCADE` y `ON DELETE RESTRICT`; `CHECK (ends_at > starts_at)` (`appointments_time_range_check`); `CHECK (approved_by_user_id IS NULL OR approved_by_user_id = manicurist_id)` (`appointments_approved_by_matches_manicurist_check`, añadido por la migración `20261220000010`); índices `appointments_store_id_starts_at_idx` sobre `(store_id, starts_at)`, `appointments_manicurist_id_starts_at_idx` sobre `(manicurist_id, starts_at)`, `appointments_client_id_starts_at_idx` sobre `(client_id, starts_at)` y `appointments_status_id_idx` sobre `status_id`.
 - **FKs pendientes de #6:** `manicurist_id`, `requested_by_user_id` y `approved_by_user_id` son columnas `integer` (la última nullable) sin FK a `users` porque la tabla `users` pertenece al issue #6 (`006-autenticacion-usuarios`). #6 debe añadir las FK a `users(id)` y el índice correspondiente cuando cree esa tabla.
-- **Relaciones:** `appointments.status_id` referencia `appointment_statuses.id`; `appointments.store_id`, `client_id` y `service_id` referencian `stores.id`, `clients.id` y `services.id` respectivamente. `appointments.id` será referenciado por `rendered_services.appointment_id` (issue #5). El modelo Sequelize también declara asociaciones `status`, `client` y `service`.
+- **Relaciones:** `appointments.status_id` referencia `appointment_statuses.id`; `appointments.store_id`, `client_id` y `service_id` referencian `stores.id`, `clients.id` y `services.id` respectivamente. `appointments.id` es referenciado por `rendered_services.appointment_id`. El modelo Sequelize también declara asociaciones `status`, `client` y `service`.
 - **Modelo Sequelize:** `src/models/appointment.model.ts` (`defineAppointmentModel`). Los campos de API se exponen en camelCase (`storeId`, `clientId`, `serviceId`, `manicuristId`, `requestedByUserId`, `statusId`, `status`, `approvedAt`, `approvedByUserId`, `startsAt`, `endsAt`, `notes`) y aceptan alias snake_case en las solicitudes.
 - **Reglas de negocio y seguridad:**
   - **UTC y duración:** `starts_at` y `ends_at` son `timestamptz`. La API exige ISO-8601 con zona horaria explícita, normaliza a UTC y calcula `ends_at = starts_at + services.duration_minutes`. El filtro `date` y los límites con solo fecha (`from`/`to`) se interpretan como día UTC completo. La zona horaria configurable por tienda queda pendiente del issue #7 (tiendas); #7 debe definirla y ajustar la interpretación de fechas.
@@ -182,6 +182,88 @@ Copiar esta sección al añadir cada tabla, indicando la migración que la crea 
 | `notes`                | `text`         | sí   | —         | Notas de la cita                         | —                                       |
 | `created_at`           | `timestamptz`  | no   | `now()`   | Fecha de creación                        | —                                       |
 | `updated_at`           | `timestamptz`  | no   | `now()`   | Última actualización                     | —                                       |
+
+### `payment_statuses`
+
+- **Migración:** `src/database/migrations/20261220000011-create-payment-statuses.js`.
+- **Descripción:** catálogo de estados de cobro de un servicio emitido (sin `ENUM`). Cada `rendered_services` referencia un estado mediante `payment_status_id`.
+- **Índices y restricciones:** PK `id`; `UNIQUE (name)` (`payment_statuses_name_unique`).
+- **Modelo Sequelize:** `src/models/payment-status.model.ts` (`definePaymentStatusModel`). Asociación `PaymentStatus.hasMany(RenderedService)` como `renderedServices`.
+- **Seeders:** `src/database/seeders/20261220000015-seed-payment-statuses.js` inserta de forma idempotente `unpaid`, `partial` y `paid`.
+
+| Columna      | Tipo SQL      | Nulo | Default   | Descripción                        | Referencia |
+| ------------ | ------------- | ---- | --------- | ---------------------------------- | ---------- |
+| `id`         | `integer`     | no   | secuencia | Clave primaria                     | —          |
+| `name`       | `varchar(50)` | no   | —         | Nombre único del estado de cobro   | —          |
+| `created_at` | `timestamptz` | no   | `now()`   | Fecha de creación                  | —          |
+| `updated_at` | `timestamptz` | no   | `now()`   | Última actualización               | —          |
+
+### `payment_methods`
+
+- **Migración:** `src/database/migrations/20261220000012-create-payment-methods.js`.
+- **Descripción:** catálogo de métodos de pago (sin `ENUM`). Cada `payments` referencia un método mediante `payment_method_id`.
+- **Índices y restricciones:** PK `id`; `UNIQUE (name)` (`payment_methods_name_unique`).
+- **Modelo Sequelize:** `src/models/payment-method.model.ts` (`definePaymentMethodModel`). Asociación `PaymentMethod.hasMany(Payment)` como `payments`.
+- **Seeders:** `src/database/seeders/20261220000016-seed-payment-methods.js` inserta de forma idempotente `cash`, `card` y `transfer`.
+
+| Columna      | Tipo SQL      | Nulo | Default   | Descripción                        | Referencia |
+| ------------ | ------------- | ---- | --------- | ---------------------------------- | ---------- |
+| `id`         | `integer`     | no   | secuencia | Clave primaria                     | —          |
+| `name`       | `varchar(50)` | no   | —         | Nombre único del método de pago    | —          |
+| `created_at` | `timestamptz` | no   | `now()`   | Fecha de creación                  | —          |
+| `updated_at` | `timestamptz` | no   | `now()`   | Última actualización               | —          |
+
+### `rendered_services`
+
+- **Migración:** `src/database/migrations/20261220000013-create-rendered-services.js`.
+- **Descripción:** servicios efectivamente emitidos a una clienta en una tienda, opcionalmente asociados a una cita. Guarda un snapshot inmutable de `price_cents` al momento de emitir, el importe pagado acumulado, el estado de cobro y las notas. La pertenencia de clienta, servicio y cita a `store_id` se valida en la capa de aplicación.
+- **Índices y restricciones:**
+  - PK `id`.
+  - FKs con `ON UPDATE CASCADE`: `store_id` -> `stores(id)` `ON DELETE RESTRICT`, `appointment_id` -> `appointments(id)` `ON DELETE SET NULL` (nullable, conserva historial si se elimina la cita), `client_id` -> `clients(id)` `ON DELETE RESTRICT`, `service_id` -> `services(id)` `ON DELETE RESTRICT`, `payment_status_id` -> `payment_statuses(id)` `ON DELETE RESTRICT`.
+  - `CHECK (price_cents >= 0)` (`rendered_services_price_cents_non_negative`), `CHECK (paid_amount_cents >= 0)` (`rendered_services_paid_amount_cents_non_negative`), `CHECK (paid_amount_cents <= price_cents)` (`rendered_services_paid_not_above_price_check`).
+  - Índices: `rendered_services_store_id_issued_at_idx` (`store_id`, `issued_at`), `rendered_services_client_id_issued_at_idx` (`client_id`, `issued_at`), `rendered_services_appointment_id_idx` (`appointment_id`), `rendered_services_service_id_idx` (`service_id`), `rendered_services_payment_status_id_idx` (`payment_status_id`).
+- **Relaciones:** `rendered_services.store_id` -> `stores.id`; `appointment_id` -> `appointments.id`; `client_id` -> `clients.id`; `service_id` -> `services.id`; `payment_status_id` -> `payment_statuses.id`. `rendered_services.id` es referenciado por `payments.rendered_service_id` (`ON DELETE RESTRICT`).
+- **Modelo Sequelize:** `src/models/rendered-service.model.ts` (`defineRenderedServiceModel`). Asociaciones `paymentStatus`, `client`, `service`, `appointment` y `payments`. Campos de API en camelCase (`storeId`, `appointmentId`, `clientId`, `serviceId`, `priceCents`, `paidAmountCents`, `paymentStatusId`, `paymentStatus`, `issuedAt`, `notes`) con alias snake_case en solicitudes.
+- **Reglas de negocio y transacciones:**
+  - **Fechas:** `issued_at` es UTC. La API exige ISO-8601 con zona horaria explícita para `issuedAt`/`issued_at`, normaliza a UTC y usa el instante actual por defecto; rechaza fechas futuras respecto al reloj inyectado y permite fechas pasadas para registrar servicios históricos. Los filtros `date` y `from`/`to` se interpretan como día UTC completo o instantes ISO con zona.
+  - **Precio y estado inicial:** el precio no se acepta en el cuerpo de emisión (`priceCents`/`price_cents` se rechazan como campos desconocidos): se toma siempre de `services.price_cents`, se valida `>= 0` y queda como snapshot inmutable del precio cobrado aunque el catálogo cambie después. Importes estrictamente enteros en centavos (`>= 0`). El pago inicial opcional (`paidAmountCents`, default `0`) exige `paymentMethodId` válido si es mayor que cero y no puede exceder el precio. Estado calculado por importe pagado: `paid_amount_cents >= price_cents -> paid` (incluido `0/0`), `paid_amount_cents = 0` con `price_cents > 0 -> unpaid`, y `partial` en el resto.
+  - **Emisión transaccional:** la creación del servicio emitido y el registro del pago inicial se ejecutan en la misma transacción de Sequelize; un fallo revierte ambos. Si hay `appointmentId`, la cita debe existir, pertenecer a la misma tienda y a la misma clienta; cualquier cita inexistente, de otra tienda o de otra clienta responde el mismo error genérico `400 INVALID_APPOINTMENT` (`appointmentId is not valid for storeId and clientId`) sin distinguir el motivo. No se exige que su `service_id` coincida, ya que pueden emitirse servicios adicionales para una cita. La clienta y el servicio deben estar activos y pertenecer a la tienda.
+  - **Pagos y consistencia:** `POST /api/v1/rendered-services/:id/payments` bloquea la fila del servicio emitido (`SELECT ... FOR UPDATE` dentro de transacción), rechaza el pago si `paid_amount_cents + amount_cents > price_cents` (`409 PAYMENT_EXCEEDS_BALANCE`), inserta el pago y actualiza `paid_amount_cents` y `payment_status_id` según el nuevo total (`unpaid`/`partial`/`paid`). `paid_at` por defecto es el instante actual UTC, rechaza fechas futuras y normaliza zonas horarias. Los pagos son inmutables: no existen endpoints de actualización ni borrado.
+  - **Alcance y seguridad:** `admin` accede globalmente; `manicurist` solo a su tienda (filtrar otra tienda responde `403`); `client` solo lectura de sus fichas vinculadas (`actor.clientIds`) y no puede emitir ni registrar pagos (`403`). Registros fuera de alcance se ocultan con `404`. Las `notes` internas de `rendered_services` solo se exponen a quien tiene acceso staff a la tienda del registro (`canManageStore` evaluado por registro): para `client` y para registros de otra tienda en alcances combinados se devuelven como `null` en listado y detalle. La búsqueda `search`/`q` sobre notas solo se permite a `admin` o a `manicurist` con alcance restringido únicamente a su tienda (sin `unionScope` con fichas `client` de otras tiendas); `client` solo o alcance combinado con `unionScope` recibe `403`. Las rutas usan autenticación fail-closed (`401`) hasta #6 y `Cache-Control: no-store`.
+  - **Listado:** filtros por `storeId`/`store_id`, `clientId`/`client_id`, `appointmentId`/`appointment_id`, `serviceId`/`service_id`, `paymentStatusId`/`payment_status_id` (alias `statusId`/`status_id`) o nombre `status`, rango `date` o `from`/`to`, `search`/`q` sobre notas y `unpaid`/`pending` (true = `paid_amount_cents < price_cents`, false = `paid_amount_cents >= price_cents`). Los filtros de estado se validan antes de devolver un listado vacío por alcance sin vínculos. Incluye `paymentStatus` y montos en cada fila.
+
+| Columna            | Tipo SQL      | Nulo | Default   | Descripción                                | Referencia                |
+| ------------------ | ------------- | ---- | --------- | ------------------------------------------ | ------------------------- |
+| `id`               | `integer`     | no   | secuencia | Clave primaria                             | —                         |
+| `store_id`         | `integer`     | no   | —         | Tienda dueña del servicio emitido          | `stores(id)`              |
+| `appointment_id`   | `integer`     | sí   | —         | Cita asociada (misma tienda y clienta)     | `appointments(id)`        |
+| `client_id`        | `integer`     | no   | —         | Ficha de clienta de la misma tienda        | `clients(id)`             |
+| `service_id`       | `integer`     | no   | —         | Servicio de catálogo de la misma tienda    | `services(id)`            |
+| `price_cents`      | `integer`     | no   | —         | Snapshot del precio cobrado (`>= 0`)       | —                         |
+| `paid_amount_cents`| `integer`     | no   | `0`       | Importe pagado acumulado (`>= 0`, `<= price_cents`) | —               |
+| `payment_status_id`| `integer`     | no   | —         | Estado de cobro                            | `payment_statuses(id)`    |
+| `issued_at`        | `timestamptz` | no   | —         | Fecha de emisión en UTC                    | —                         |
+| `notes`            | `text`        | sí   | —         | Notas del servicio emitido                 | —                         |
+| `created_at`       | `timestamptz` | no   | `now()`   | Fecha de creación                          | —                         |
+| `updated_at`       | `timestamptz` | no   | `now()`   | Última actualización                       | —                         |
+
+### `payments`
+
+- **Migración:** `src/database/migrations/20261220000014-create-payments.js`.
+- **Descripción:** pagos aplicados a un servicio emitido. Son inmutables a través de la API: no hay endpoints de actualización ni eliminación; las correcciones requieren un flujo explícito auditado.
+- **Índices y restricciones:** PK `id`; FK `rendered_service_id` -> `rendered_services(id)` con `ON UPDATE CASCADE` y `ON DELETE RESTRICT`; FK `payment_method_id` -> `payment_methods(id)` con `ON UPDATE CASCADE` y `ON DELETE RESTRICT`; `CHECK (amount_cents > 0)` (`payments_amount_cents_positive`); índice `payments_rendered_service_id_paid_at_idx` (`rendered_service_id`, `paid_at`) e índice `payments_payment_method_id_idx` (`payment_method_id`).
+- **Relaciones:** `payments.rendered_service_id` referencia `rendered_services.id`; `payments.payment_method_id` referencia `payment_methods.id`. El modelo declara asociaciones `paymentMethod` y `renderedService`; `RenderedService.hasMany(Payment)` como `payments`.
+- **Modelo Sequelize:** `src/models/payment.model.ts` (`definePaymentModel`). Campos de API en camelCase (`renderedServiceId`, `amountCents`, `paymentMethodId`, `paymentMethod`, `paidAt`).
+
+| Columna             | Tipo SQL      | Nulo | Default   | Descripción                          | Referencia                 |
+| ------------------- | ------------- | ---- | --------- | ------------------------------------ | -------------------------- |
+| `id`                | `integer`     | no   | secuencia | Clave primaria                       | —                          |
+| `rendered_service_id`| `integer`    | no   | —         | Servicio emitido al que se aplica    | `rendered_services(id)`    |
+| `amount_cents`      | `integer`     | no   | —         | Importe del pago en centavos (`> 0`) | —                          |
+| `payment_method_id` | `integer`     | no   | —         | Método de pago                       | `payment_methods(id)`      |
+| `paid_at`           | `timestamptz` | no   | —         | Fecha del pago en UTC                | —                          |
+| `created_at`        | `timestamptz` | no   | `now()`   | Fecha de creación                    | —                          |
+| `updated_at`        | `timestamptz` | no   | `now()`   | Última actualización                 | —                          |
 
 ### Nota de seguridad del catálogo
 

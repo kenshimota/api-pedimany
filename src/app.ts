@@ -3,6 +3,9 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import type { AppointmentStatusesRouterDependencies } from './appointments/appointment-status.routes';
 import type { AppointmentsRouterDependencies } from './appointments/appointment.routes';
+import type { PaymentMethodsRouterDependencies } from './billing/payment-method.routes';
+import type { PaymentStatusesRouterDependencies } from './billing/payment-status.routes';
+import type { RenderedServicesRouterDependencies } from './billing/rendered-service.routes';
 import type { ServiceCategoriesRouterDependencies } from './catalog/category.routes';
 import type { ServicesRouterDependencies } from './catalog/service.routes';
 import type { ClientsRouterDependencies } from './clients/client.routes';
@@ -22,6 +25,9 @@ export interface AppDependencies {
   services?: ServicesRouterDependencies;
   appointments?: AppointmentsRouterDependencies;
   appointmentStatuses?: AppointmentStatusesRouterDependencies;
+  renderedServices?: RenderedServicesRouterDependencies;
+  paymentStatuses?: PaymentStatusesRouterDependencies;
+  paymentMethods?: PaymentMethodsRouterDependencies;
 }
 
 /**
@@ -39,6 +45,9 @@ export function createApp({
   services,
   appointments,
   appointmentStatuses,
+  renderedServices,
+  paymentStatuses,
+  paymentMethods,
 }: AppDependencies): Express {
   const app = express();
 
@@ -56,6 +65,9 @@ export function createApp({
       services,
       appointments,
       appointmentStatuses,
+      renderedServices,
+      paymentStatuses,
+      paymentMethods,
     ),
   );
   app.use(notFoundHandler);
