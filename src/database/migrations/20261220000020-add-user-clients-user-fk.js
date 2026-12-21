@@ -16,7 +16,7 @@ module.exports = {
   async up(queryInterface) {
     await queryInterface.addConstraint('user_clients', {
       fields: ['user_id'],
-      type: 'foreignKey',
+      type: 'FOREIGN KEY',
       name: 'user_clients_user_id_fkey',
       references: { table: 'users', field: 'id' },
       onUpdate: 'CASCADE',

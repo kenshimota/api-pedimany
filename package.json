@@ -20,7 +20,8 @@
     "db:migrate:undo:all": "sequelize-cli db:migrate:undo:all",
     "db:seed": "sequelize-cli db:seed:all",
     "db:seed:undo": "sequelize-cli db:seed:undo",
-    "db:create:if-missing": "node scripts/create-database.js"
+    "db:create:if-missing": "node scripts/create-database.js",
+    "create:super-admin": "node scripts/create-super-admin.js"
   },
   "keywords": [],
   "author": "",
