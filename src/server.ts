@@ -2,6 +2,8 @@ import type { Server } from 'node:http';
 import type { Sequelize } from 'sequelize';
 import { createApp } from './app';
 import { denyUnauthenticated } from './auth/actor';
+import { SequelizeServiceCategoryRepository } from './catalog/sequelize.category.repository';
+import { SequelizeServiceRepository } from './catalog/sequelize.service.repository';
 import { SequelizeClientRepository } from './clients/sequelize.client.repository';
 import { loadEnv } from './config/env';
 import { createSequelize } from './database/sequelize';
@@ -59,6 +61,8 @@ async function startServer(): Promise<void> {
   const sequelize = createSequelize(env);
   const models = defineModels(sequelize);
   const clientRepository = new SequelizeClientRepository(models);
+  const serviceCategoryRepository = new SequelizeServiceCategoryRepository(models);
+  const serviceRepository = new SequelizeServiceRepository(models);
   const app = createApp({
     env,
     checkDatabase: async () => {
@@ -66,6 +70,14 @@ async function startServer(): Promise<void> {
     },
     clients: {
       repository: clientRepository,
+      authenticate: denyUnauthenticated,
+    },
+    serviceCategories: {
+      repository: serviceCategoryRepository,
+      authenticate: denyUnauthenticated,
+    },
+    services: {
+      repository: serviceRepository,
       authenticate: denyUnauthenticated,
     },
   });
