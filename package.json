@@ -19,7 +19,8 @@
     "db:migrate:undo": "sequelize-cli db:migrate:undo",
     "db:migrate:undo:all": "sequelize-cli db:migrate:undo:all",
     "db:seed": "sequelize-cli db:seed:all",
-    "db:seed:undo": "sequelize-cli db:seed:undo"
+    "db:seed:undo": "sequelize-cli db:seed:undo",
+    "db:create:if-missing": "node scripts/create-database.js"
   },
   "keywords": [],
   "author": "",
@@ -33,7 +34,8 @@
     "express": "^5.3.0",
     "helmet": "^9.0.0",
     "pg": "^8.23.1",
-    "sequelize": "^6.37.8"
+    "sequelize": "^6.37.8",
+    "sequelize-cli": "^6.6.5"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",
@@ -41,7 +43,6 @@
     "@types/node": "^26.6.12",
     "@types/supertest": "^7.2.1",
     "prettier": "^3.10.3",
-    "sequelize-cli": "^6.6.5",
     "supertest": "^7.3.2",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"

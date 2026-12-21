@@ -12,7 +12,8 @@
 - Appointment domain: migrations/models for `appointment_statuses` and store-scoped `appointments`, idempotent status seeder, UTC start/end calculation with overlap detection (ignoring cancelled appointments), state machine (`requested` approval exclusive to assigned store manicurist; `approved` to `completed`/`cancelled`/`no_show`; terminal states), role/store-scoped policies (edits limited to `admin` or the assigned store manicurist; `manicuristId` immutable on approved appointments with DB check `approved_by_user_id = manicurist_id`), and injectable `ManicuristDirectory` port. `manicurist_id`, `requested_by_user_id` and `approved_by_user_id` lack FKs to `users` until #6; production uses fail-closed directory until #6 wires real `users`/`user_roles`.
 - Billing domain: migrations/models for `payment_statuses`, `payment_methods`, store-scoped `rendered_services` (catalog-derived immutable price snapshot, optional appointment with generic invalid-reference error, paid amount and status checks) and immutable `payments`; idempotent status/method seeders; transactional emission with optional initial payment; row-locked transactional payment registration rejecting overpayments; role/store/read-only client policies (`admin` global, `manicurist` own store, `client` linked read-only, out-of-scope records hidden as 404, other-store filters 403, per-record `notes` masking and staff-only notes search).
 - Database dictionary and conventions in `docs/database.md`; `ENUM` usage is forbidden and checked by `npm run check:enums`.
-- Commands: `npm run dev`, `npm run build`, `npm start`, `npm run typecheck`, `npm test`, `npm run format`, `npm run format:check`, `npm run check:enums`, `npm run verify`, `npm run db:migrate`, `npm run db:migrate:undo`, `npm run db:seed`, `npm run db:seed:undo`.
+- CI/CD in `.github/workflows/ci.yml`: tests on PR/push with `npm run verify`; tag deploy builds the Docker image, runs `db:create:if-missing`/`db:migrate`/`db:seed`, recreates `pedimany-api` on `127.0.0.1:3004` in network `strixcryptoapp`, and checks `/api/v1/health`. Production domain `pedimany.strixcryptoapp.site` proxies `/api` to the API and other routes to the frontend container.
+- Commands: `npm run dev`, `npm run build`, `npm start`, `npm run typecheck`, `npm test`, `npm run format`, `npm run format:check`, `npm run check:enums`, `npm run verify`, `npm run db:create:if-missing`, `npm run db:migrate`, `npm run db:migrate:undo`, `npm run db:seed`, `npm run db:seed:undo`.
 
 ## Project conventions
 
@@ -34,7 +35,7 @@
 ## Agents and skills
 
 - Primary agent `product-manager`; subagents `developer`, `refactor`, `security-auditor` (defined in `.opencode/agents/`).
-- Skills in `.opencode/skills/`: `create-issue` (local issue history), `upload-issue` (publish with `gh`), `development-flow` (labels and PR lifecycle), `document-reusable-functions` (document widely reused functions in the repository wiki).
+- Skills in `.opencode/skills/`: `create-issue` (local issue history), `upload-issue` (publish with `gh`), `development-flow` (labels and PR lifecycle), `document-reusable-functions` (document widely reused functions in the repository wiki), `deploy-contabo` (X.Y.Z tags 0-99, Docker build and deploy on contabo).
 
 ## Issue and development flow
 
