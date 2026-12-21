@@ -16,7 +16,7 @@ module.exports = {
   async up(queryInterface) {
     await queryInterface.addConstraint('appointments', {
       fields: ['manicurist_id'],
-      type: 'foreignKey',
+      type: 'FOREIGN KEY',
       name: 'appointments_manicurist_id_fkey',
       references: { table: 'users', field: 'id' },
       onUpdate: 'CASCADE',
@@ -24,7 +24,7 @@ module.exports = {
     });
     await queryInterface.addConstraint('appointments', {
       fields: ['requested_by_user_id'],
-      type: 'foreignKey',
+      type: 'FOREIGN KEY',
       name: 'appointments_requested_by_user_id_fkey',
       references: { table: 'users', field: 'id' },
       onUpdate: 'CASCADE',
@@ -32,7 +32,7 @@ module.exports = {
     });
     await queryInterface.addConstraint('appointments', {
       fields: ['approved_by_user_id'],
-      type: 'foreignKey',
+      type: 'FOREIGN KEY',
       name: 'appointments_approved_by_user_id_fkey',
       references: { table: 'users', field: 'id' },
       onUpdate: 'CASCADE',
