@@ -121,6 +121,11 @@ export function errorHandler(
   }
 
   if (error instanceof HttpError && error.status >= 400 && error.status <= 599) {
+    if (error.headers) {
+      for (const [name, value] of Object.entries(error.headers)) {
+        res.setHeader(name, value);
+      }
+    }
     res.status(error.status).json({
       error: { code: error.code, message: error.message },
     });

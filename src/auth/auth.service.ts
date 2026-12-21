@@ -2,22 +2,35 @@ import { ROLE_CLIENT } from './actor';
 import type { ClientRepository } from '../clients/client.repository';
 import { validationError } from '../catalog/catalog.validation';
 import { HttpError } from '../errors/httpError';
-import {
-  DuplicateUserEmailError,
-  InvalidUserReferenceError,
-  InvalidUserRoleError,
-  type UserRepository,
-} from '../users/user.repository';
+import type { UserRepository } from '../users/user.repository';
 import type { LinkedClientRecord, UserRecord } from '../users/user.types';
+import {
+  invalidClientLinkError,
+  invalidCredentialsError,
+  rateLimitError,
+  rethrowRegistrationError,
+} from './auth.errors';
 import { toAuthProfile } from './auth.support';
 import type { AuthProfile, LoginResult, LogoutResult, RegisterInput } from './auth.types';
 import { parseLoginInput, parseRegisterInput } from './auth.validation';
-import { InMemoryLoginRateLimiter, type LoginRateLimiter } from './login.rate-limiter';
+import {
+  DEFAULT_LOGIN_ACCOUNT_LIMIT,
+  DEFAULT_LOGIN_IP_LIMIT,
+  DEFAULT_REGISTRATION_IP_LIMIT,
+  InMemoryAttemptRateLimiter,
+  type AttemptRateLimiter,
+} from './rate-limiter';
 import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from './password';
 import type { SessionRepository } from './session.repository';
 import { generateSessionToken } from './token';
 
 const DEFAULT_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+
+export interface AuthRateLimiters {
+  loginIp: AttemptRateLimiter;
+  loginAccount: AttemptRateLimiter;
+  registration: AttemptRateLimiter;
+}
 
 export interface AuthServiceDependencies {
   userRepository: UserRepository;
@@ -25,47 +38,7 @@ export interface AuthServiceDependencies {
   clientRepository: ClientRepository;
   clock?: () => Date;
   sessionTtlMs?: number;
-  rateLimiter?: LoginRateLimiter;
-}
-
-/**
- * Builds the generic invalid credentials error.
- *
- * @returns HTTP 401 error with a message that does not reveal account state.
- */
-function invalidCredentialsError(): HttpError {
-  return new HttpError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
-}
-
-/**
- * Builds the generic unverifiable client link error.
- *
- * @returns HTTP 400 error without revealing which field failed.
- */
-function invalidClientLinkError(): HttpError {
-  return new HttpError(400, 'INVALID_CLIENT_LINK', 'Client link could not be verified');
-}
-
-/**
- * Maps repository errors raised while creating a client account.
- *
- * @param error - Error thrown by the repository.
- * @throws HttpError 409 when the email is already registered.
- */
-function rethrowRegistrationError(error: unknown): never {
-  if (error instanceof DuplicateUserEmailError) {
-    throw new HttpError(409, 'EMAIL_ALREADY_REGISTERED', 'Email is already registered');
-  }
-
-  if (error instanceof InvalidUserReferenceError) {
-    throw invalidClientLinkError();
-  }
-
-  if (error instanceof InvalidUserRoleError) {
-    throw new Error('Client role is not seeded');
-  }
-
-  throw error;
+  rateLimiters?: Partial<AuthRateLimiters>;
 }
 
 /**
@@ -77,12 +50,14 @@ export class AuthService {
   private readonly clientRepository: ClientRepository;
   private readonly clock: () => Date;
   private readonly sessionTtlMs: number;
-  private readonly rateLimiter: LoginRateLimiter;
+  private readonly loginIpLimiter: AttemptRateLimiter;
+  private readonly loginAccountLimiter: AttemptRateLimiter;
+  private readonly registrationLimiter: AttemptRateLimiter;
 
   /**
    * Creates an authentication service backed by injected dependencies.
    *
-   * @param dependencies - Repositories, clock, session TTL and rate limiter.
+   * @param dependencies - Repositories, clock, session TTL and rate limiters.
    */
   public constructor(dependencies: AuthServiceDependencies) {
     this.userRepository = dependencies.userRepository;
@@ -90,14 +65,22 @@ export class AuthService {
     this.clientRepository = dependencies.clientRepository;
     this.clock = dependencies.clock ?? (() => new Date());
     this.sessionTtlMs = dependencies.sessionTtlMs ?? DEFAULT_SESSION_TTL_MS;
-    this.rateLimiter = dependencies.rateLimiter ?? new InMemoryLoginRateLimiter();
+    this.loginIpLimiter =
+      dependencies.rateLimiters?.loginIp ?? new InMemoryAttemptRateLimiter(DEFAULT_LOGIN_IP_LIMIT);
+    this.loginAccountLimiter =
+      dependencies.rateLimiters?.loginAccount ??
+      new InMemoryAttemptRateLimiter(DEFAULT_LOGIN_ACCOUNT_LIMIT);
+    this.registrationLimiter =
+      dependencies.rateLimiters?.registration ??
+      new InMemoryAttemptRateLimiter(DEFAULT_REGISTRATION_IP_LIMIT);
   }
 
   /**
    * Authenticates active users and creates an opaque token session.
    *
-   * Failed attempts are rate limited per client key and email. Errors are
-   * generic for unknown users, wrong passwords and inactive accounts.
+   * Attempts are atomically reserved before verifying the password against
+   * independent per-IP and per-account limits. Errors are generic for unknown
+   * users, wrong passwords and inactive accounts.
    *
    * @param payload - Raw login request body.
    * @param clientKey - Client network identifier used for rate limiting.
@@ -105,26 +88,28 @@ export class AuthService {
    */
   public async login(payload: unknown, clientKey: string): Promise<LoginResult> {
     const input = parseLoginInput(payload);
-    const key = `${clientKey}:${input.email}`;
-    const status = this.rateLimiter.check(key);
+    const ipKey = `login:ip:${clientKey}`;
+    const accountKey = `login:account:${input.email}`;
+    const ipStatus = this.loginIpLimiter.check(ipKey);
+    const accountStatus = this.loginAccountLimiter.check(accountKey);
 
-    if (!status.allowed) {
-      throw new HttpError(
-        429,
-        'TOO_MANY_ATTEMPTS',
+    if (!ipStatus.allowed || !accountStatus.allowed) {
+      throw rateLimitError(
+        Math.max(ipStatus.retryAfterSeconds, accountStatus.retryAfterSeconds),
         'Too many login attempts. Please try again later',
       );
     }
 
+    this.loginIpLimiter.reserve(ipKey);
+    this.loginAccountLimiter.reserve(accountKey);
     const user = await this.userRepository.findAuthByEmail(input.email);
     const matches = await verifyPassword(input.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
 
     if (!user || !matches || !user.active) {
-      this.rateLimiter.recordFailure(key);
       throw invalidCredentialsError();
     }
 
-    this.rateLimiter.reset(key);
+    this.loginAccountLimiter.reset(accountKey);
     const now = this.clock();
     const { token, tokenHash } = generateSessionToken();
     const expiresAt = new Date(now.getTime() + this.sessionTtlMs);
@@ -180,10 +165,23 @@ export class AuthService {
   /**
    * Registers a client account and links verified existing client records.
    *
+   * Registration attempts are rate limited per client IP and reserved before
+   * processing to prevent concurrent abuse.
+   *
    * @param payload - Raw registration request body.
+   * @param clientKey - Client network identifier used for rate limiting.
    * @returns Created safe profile with roles `['client']`.
    */
-  public async register(payload: unknown): Promise<AuthProfile> {
+  public async register(payload: unknown, clientKey: string): Promise<AuthProfile> {
+    const status = this.registrationLimiter.reserve(`register:ip:${clientKey}`);
+
+    if (!status.allowed) {
+      throw rateLimitError(
+        status.retryAfterSeconds,
+        'Too many registration attempts. Please try again later',
+      );
+    }
+
     const input = parseRegisterInput(payload);
     const clientIds = await this.verifyClientLinks(input);
     const passwordHash = await hashPassword(input.password);
@@ -205,10 +203,11 @@ export class AuthService {
   }
 
   /**
-   * Validates each registration link against the stored client contact data.
+   * Validates each registration link against stored client contact data.
    *
-   * A matching phone is required, and when the client record has an email the
-   * account email must match it. Only one client record per store is allowed.
+   * The client must be active, match the supplied phone, have a non-null email
+   * equal to the account email (records without email cannot self-register),
+   * belong to a unique store and not be actively linked to another user.
    *
    * @param input - Validated registration input.
    * @returns Verified client identifiers.
@@ -223,7 +222,7 @@ export class AuthService {
       if (!client || !client.active || client.phone !== link.phone) {
         throw invalidClientLinkError();
       }
-      if (client.email !== null && client.email !== input.email) {
+      if (client.email === null || client.email !== input.email) {
         throw invalidClientLinkError();
       }
       if (storeIds.has(client.storeId)) {
@@ -232,6 +231,12 @@ export class AuthService {
 
       storeIds.add(client.storeId);
       clientIds.push(client.id);
+    }
+
+    const conflicts = await this.userRepository.findActiveClientLinkConflicts(clientIds);
+
+    if (conflicts.length > 0) {
+      throw invalidClientLinkError();
     }
 
     return clientIds;

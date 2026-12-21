@@ -5,7 +5,6 @@ import { SequelizeManicuristDirectory } from './appointments/sequelize.manicuris
 import { SequelizeAppointmentStatusRepository } from './appointments/sequelize.appointment-status.repository';
 import { SequelizeAppointmentRepository } from './appointments/sequelize.appointment.repository';
 import { createAuthenticateMiddleware } from './auth/authenticate.middleware';
-import { InMemoryLoginRateLimiter } from './auth/login.rate-limiter';
 import { SequelizeSessionRepository } from './auth/sequelize.session.repository';
 import { SequelizePaymentMethodRepository } from './billing/sequelize.payment-method.repository';
 import { SequelizePaymentStatusRepository } from './billing/sequelize.payment-status.repository';
@@ -84,7 +83,6 @@ function buildAuthWiring(models: DatabaseModels, sessionTtlMs: number) {
     userRepository,
     sessionRepository,
     authenticate,
-    rateLimiter: new InMemoryLoginRateLimiter(),
     sessionTtlMs,
     clock,
   };
@@ -125,7 +123,6 @@ async function startServer(): Promise<void> {
       authenticate,
       clock: authWiring.clock,
       sessionTtlMs: authWiring.sessionTtlMs,
-      rateLimiter: authWiring.rateLimiter,
     },
     users: {
       userRepository: authWiring.userRepository,

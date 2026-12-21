@@ -11,12 +11,17 @@ import {
   assertAssignableRoles,
   assertCanDeactivateUser,
   assertClientLinksAllowed,
-  assertNoSelfRoleChange,
+  assertNoSelfPrivilegeChange,
   assertUserAdminAccess,
-  isSuperAdminTarget,
   resolveUserStoreAssignment,
   userNotFoundError,
 } from './user.policy';
+import {
+  assertScopedAdminCanCreate,
+  assertScopedAdminCanUpdate,
+  assertVisibleUserTarget,
+  resolveScopedListStoreId,
+} from './user.scope.policy';
 import {
   assertUserStoreExists,
   validateUserAssignment,
@@ -68,10 +73,11 @@ export class UserService {
   public async list(actor: AuthenticatedActor, query: unknown): Promise<UserListResult> {
     assertUserAdminAccess(actor);
     const input = parseUserListQuery(query);
+    const storeId = resolveScopedListStoreId(actor, input.storeId);
     const result = await this.dependencies.userRepository.findMany({
       search: input.search,
       role: input.role,
-      storeId: input.storeId,
+      storeId,
       active: input.active,
       excludeSuperAdmin: true,
       limit: input.pageSize,
@@ -93,7 +99,7 @@ export class UserService {
    */
   public async get(actor: AuthenticatedActor, rawId: unknown): Promise<UserDetailView> {
     assertUserAdminAccess(actor);
-    const target = await this.loadVisibleTarget(parseUserId(rawId));
+    const target = await this.loadVisibleTarget(actor, parseUserId(rawId));
     const links = await this.dependencies.userRepository.listLinkedClients(target.id);
     return toUserDetailView(target, links);
   }
@@ -108,6 +114,7 @@ export class UserService {
   public async create(actor: AuthenticatedActor, payload: unknown): Promise<UserDetailView> {
     assertUserAdminAccess(actor);
     const input = parseCreateUserInput(payload);
+    assertScopedAdminCanCreate(actor, input.roles, input.storeId, input.clientIds);
     const storeId = await validateUserAssignment(input, this.dependencies);
     const passwordHash = await hashPassword(input.password);
 
@@ -143,9 +150,14 @@ export class UserService {
   ): Promise<UserDetailView> {
     assertUserAdminAccess(actor);
     const id = parseUserId(rawId);
-    const existing = await this.loadVisibleTarget(id);
+    const existing = await this.loadVisibleTarget(actor, id);
     const input = parseUpdateUserInput(payload);
-    assertNoSelfRoleChange(actor, id, input.roles);
+    assertNoSelfPrivilegeChange(actor, id, input.roles, input.storeId);
+    assertScopedAdminCanUpdate(actor, existing, {
+      roles: input.roles,
+      storeId: input.storeId,
+      clientIds: input.clientIds,
+    });
 
     const nextRoles = input.roles ?? existing.roles;
     const nextStoreId = input.storeId !== undefined ? input.storeId : existing.storeId;
@@ -161,7 +173,7 @@ export class UserService {
     }
     assertClientLinksAllowed(nextRoles, nextClientIds);
     if (input.clientIds !== undefined) {
-      await validateUserClientLinks(input.clientIds, this.dependencies);
+      await validateUserClientLinks(input.clientIds, this.dependencies, id);
     }
 
     const passwordHash =
@@ -238,18 +250,15 @@ export class UserService {
   }
 
   /**
-   * Loads a target user hiding platform super_admin accounts as 404.
+   * Loads a target user hiding super_admin and cross-store targets as 404.
    *
+   * @param actor - Authenticated admin actor.
    * @param id - User identifier.
    * @returns Visible user record.
    */
-  private async loadVisibleTarget(id: number): Promise<UserRecord> {
+  private async loadVisibleTarget(actor: AuthenticatedActor, id: number): Promise<UserRecord> {
     const target = await this.loadTarget(id);
-
-    if (isSuperAdminTarget(target)) {
-      throw userNotFoundError();
-    }
-
+    assertVisibleUserTarget(actor, target);
     return target;
   }
 

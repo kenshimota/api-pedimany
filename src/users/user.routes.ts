@@ -3,10 +3,7 @@ import { denyUnauthenticated, requireActor, type AuthenticateMiddleware } from '
 import type { SessionRepository } from '../auth/session.repository';
 import type { ClientRepository } from '../clients/client.repository';
 import type { StoreRepository } from '../stores/store.repository';
-import {
-  NoUpcomingAppointmentsChecker,
-  type UpcomingAppointmentChecker,
-} from './upcoming-appointment.checker';
+import type { UpcomingAppointmentChecker } from './upcoming-appointment.checker';
 import { UserService } from './user.service';
 import type { UserRepository } from './user.repository';
 
@@ -15,7 +12,7 @@ export interface UsersRouterDependencies {
   storeRepository: StoreRepository;
   clientRepository: ClientRepository;
   sessionRepository: SessionRepository;
-  upcomingAppointmentChecker?: UpcomingAppointmentChecker;
+  upcomingAppointmentChecker: UpcomingAppointmentChecker;
   clock?: () => Date;
   authenticate?: AuthenticateMiddleware;
 }
@@ -32,8 +29,7 @@ export function createUsersRouter(dependencies: UsersRouterDependencies): Router
     storeRepository: dependencies.storeRepository,
     clientRepository: dependencies.clientRepository,
     sessionRepository: dependencies.sessionRepository,
-    upcomingAppointmentChecker:
-      dependencies.upcomingAppointmentChecker ?? new NoUpcomingAppointmentsChecker(),
+    upcomingAppointmentChecker: dependencies.upcomingAppointmentChecker,
     clock: dependencies.clock,
   });
   const authenticate = dependencies.authenticate ?? denyUnauthenticated;

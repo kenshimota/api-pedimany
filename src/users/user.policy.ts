@@ -17,7 +17,7 @@ const ASSIGNABLE_ROLES = [ROLE_ADMIN, ROLE_MANICURIST, ROLE_CLIENT] as const;
  * @param message - Message returned to the client.
  * @returns HTTP 403 forbidden error.
  */
-function forbiddenError(message = 'Forbidden'): HttpError {
+export function forbiddenError(message = 'Forbidden'): HttpError {
   return new HttpError(403, 'FORBIDDEN', message);
 }
 
@@ -107,20 +107,28 @@ export function assertClientLinksAllowed(
 }
 
 /**
- * Rejects admin attempts to modify their own roles.
+ * Rejects admin attempts to modify their own roles or store assignment.
  *
  * @param actor - Authenticated actor.
  * @param targetId - Target user identifier.
  * @param roles - Requested roles when present.
- * @throws HttpError 403 when an actor targets their own roles.
+ * @param storeId - Requested store identifier when present.
+ * @throws HttpError 403 when an actor targets their own roles or store.
  */
-export function assertNoSelfRoleChange(
+export function assertNoSelfPrivilegeChange(
   actor: AuthenticatedActor,
   targetId: number,
   roles: readonly string[] | undefined,
+  storeId: number | null | undefined,
 ): void {
-  if (roles !== undefined && actor.id === targetId) {
+  if (actor.id !== targetId) {
+    return;
+  }
+  if (roles !== undefined) {
     throw forbiddenError('Admins cannot modify their own roles');
+  }
+  if (storeId !== undefined) {
+    throw forbiddenError('Admins cannot modify their own storeId');
   }
 }
 

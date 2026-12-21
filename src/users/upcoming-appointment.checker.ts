@@ -26,22 +26,6 @@ export interface SequelizeUpcomingAppointmentCheckerModels {
 }
 
 /**
- * Fail-closed-free default checker for isolated tests without appointments.
- */
-export class NoUpcomingAppointmentsChecker implements UpcomingAppointmentChecker {
-  /**
-   * Reports no blocking upcoming appointments.
-   *
-   * @param _userId - Candidate manicurist user identifier.
-   * @param _now - Current instant.
-   * @returns Always false.
-   */
-  public async hasFutureActiveAppointments(_userId: number, _now: Date): Promise<boolean> {
-    return false;
-  }
-}
-
-/**
  * Sequelize implementation that blocks deactivation when future active
  * appointments remain assigned to the manicurist.
  */

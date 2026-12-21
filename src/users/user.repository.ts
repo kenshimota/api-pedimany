@@ -112,4 +112,16 @@ export interface UserRepository {
    * @returns Number of active admin users.
    */
   countActiveAdmins(): Promise<number>;
+
+  /**
+   * Finds client identifiers actively linked to users.
+   *
+   * @param clientIds - Candidate client identifiers.
+   * @param excludeUserId - Optional user identifier excluded from the check.
+   * @returns Conflicting client identifiers linked to active users.
+   */
+  findActiveClientLinkConflicts(
+    clientIds: readonly number[],
+    excludeUserId?: number,
+  ): Promise<number[]>;
 }

@@ -30,6 +30,7 @@ import {
   type UserModelSet,
 } from './sequelize.user.access';
 import { buildUserListWhere } from './sequelize.user.filters';
+import { findActiveClientLinkConflicts as findActiveClientLinkConflictsQuery } from './sequelize.user.links';
 import { toLinkedClientRecord, type UserClientWithClient } from './sequelize.user.mapper';
 
 export interface SequelizeUserRepositoryModels extends UserModelSet {
@@ -265,5 +266,19 @@ export class SequelizeUserRepository implements UserRepository {
     }
 
     return this.models.User.count({ where: { id: { [Op.in]: ids }, active: true } });
+  }
+
+  /**
+   * Finds client identifiers actively linked to other users.
+   *
+   * @param clientIds - Candidate client identifiers.
+   * @param excludeUserId - Optional user identifier excluded from the check.
+   * @returns Conflicting client identifiers linked to active users.
+   */
+  public async findActiveClientLinkConflicts(
+    clientIds: readonly number[],
+    excludeUserId?: number,
+  ): Promise<number[]> {
+    return findActiveClientLinkConflictsQuery(this.models, clientIds, excludeUserId);
   }
 }

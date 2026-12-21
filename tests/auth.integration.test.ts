@@ -33,7 +33,7 @@ test('real authentication middleware protects existing business routers', async 
   assert.equal(ownList.status, 200);
   assert.deepEqual(
     ownList.body.data.map((record: { id: number }) => record.id),
-    [10],
+    [30],
   );
   const forbidden = await request(app)
     .post('/api/v1/clients')

@@ -61,6 +61,10 @@ export function createApp({
   const app = express();
 
   app.disable('x-powered-by');
+  // Never trust X-Forwarded-For by default: req.ip is the socket peer address.
+  // Behind a reverse proxy, configure this explicitly together with a shared
+  // rate-limit store; see docs/database-business-rules.md.
+  app.set('trust proxy', false);
   app.use(helmet());
   app.use(cors(createCorsOptions(env)));
   app.use(express.json({ limit: PAYLOAD_LIMIT }));

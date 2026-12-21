@@ -9,6 +9,7 @@ import type {
   UserRecord,
 } from '../../src/users/user.types';
 import type { ClientRecord } from '../../src/clients/client.types';
+import { findInMemoryClientLinkConflicts } from './fakeUserConflicts';
 
 const FIXED_DATE = new Date('2026-01-01T00:00:00.000Z');
 const UPDATED_DATE = new Date('2026-01-02T00:00:00.000Z');
@@ -244,6 +245,20 @@ export class InMemoryUserRepository implements UserRepository {
     return [...this.records.values()].filter(
       (record) => record.active && record.roles.includes(ROLE_ADMIN),
     ).length;
+  }
+
+  /**
+   * Finds client identifiers actively linked to other users.
+   *
+   * @param clientIds - Candidate client identifiers.
+   * @param excludeUserId - Optional user identifier excluded from the check.
+   * @returns Conflicting client identifiers linked to active users.
+   */
+  public async findActiveClientLinkConflicts(
+    clientIds: readonly number[],
+    excludeUserId?: number,
+  ): Promise<number[]> {
+    return findInMemoryClientLinkConflicts(this.records, this.links, clientIds, excludeUserId);
   }
 
   /**

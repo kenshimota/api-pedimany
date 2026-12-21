@@ -7,11 +7,13 @@ import {
   assertClientLinksAllowed,
   resolveUserStoreAssignment,
 } from './user.policy';
+import type { UserRepository } from './user.repository';
 import type { CreateUserInput } from './user.types';
 
 export interface UserReferenceDependencies {
   storeRepository: StoreRepository;
   clientRepository: ClientRepository;
+  userRepository: UserRepository;
 }
 
 /**
@@ -33,15 +35,18 @@ export async function assertUserStoreExists(
 }
 
 /**
- * Validates that linked clients exist, are active and belong to unique stores.
+ * Validates that linked clients exist, are active, belong to unique stores and
+ * are not actively linked to another user.
  *
  * @param clientIds - Client identifiers to link.
- * @param dependencies - Client repository dependency.
+ * @param dependencies - Client and user repository dependencies.
+ * @param excludeUserId - Optional user identifier excluded from link conflicts.
  * @throws HttpError 400 when any client link is invalid.
  */
 export async function validateUserClientLinks(
   clientIds: readonly number[],
-  dependencies: Pick<UserReferenceDependencies, 'clientRepository'>,
+  dependencies: Pick<UserReferenceDependencies, 'clientRepository' | 'userRepository'>,
+  excludeUserId?: number,
 ): Promise<void> {
   const storeIds = new Set<number>();
 
@@ -56,6 +61,15 @@ export async function validateUserClientLinks(
     }
 
     storeIds.add(client.storeId);
+  }
+
+  const conflicts = await dependencies.userRepository.findActiveClientLinkConflicts(
+    clientIds,
+    excludeUserId,
+  );
+
+  if (conflicts.length > 0) {
+    throw validationError('clientIds contains a client already linked to another active user');
   }
 }
 

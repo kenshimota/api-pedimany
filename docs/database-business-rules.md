@@ -21,6 +21,14 @@ Detalle extendido de las reglas de los dominios documentados en [database.md](./
   - **Alcance:** `admin` accede globalmente; `manicurist` solo a su tienda; `client` solo a citas de sus fichas vinculadas (`actor.clientIds`) en cualquiera de sus tiendas. Las citas fuera de alcance se ocultan con `404`; las rutas usan el middleware real de autenticación bearer (`401` sin sesión válida), `Cache-Control: no-store` y nunca confían en cabeceras de identidad.
   - **Edición:** `PATCH /api/v1/appointments/:id` solo admite a `admin` o a la manicurista actualmente asignada de la tienda (`actor.id = manicurist_id` y misma tienda); otro personal de la tienda recibe `403` y personal de otra tienda `404`. Solo se editan citas `requested`/`approved`, no se permite cambiar `storeId` ni `clientId` (se rechazan como campos desconocidos), no se permite cambiar `manicuristId` en citas `approved` (`409 APPOINTMENT_MANICURIST_LOCKED`) y la actualización envía `expectedStatusId` para detectar cambios concurrentes de estado en transacción. Las citas terminales responden `409 APPOINTMENT_NOT_EDITABLE`.
 
+## Autenticación y usuarios
+
+- **Rate limiting:** login limita por IP (20 intentos/15 min) y por cuenta/email (5 intentos/15 min), reservando el intento de forma síncrona antes de comparar la contraseña; registro limita por IP (10 intentos/15 min). Las respuestas `429 TOO_MANY_ATTEMPTS` incluyen `Retry-After`. El almacén es en memoria por proceso: con varias instancias hay que usar un store compartido (por ejemplo Redis) o afinidad de sesión.
+- **Proxy e IP:** `trust proxy` queda explícitamente desactivado (`false`) para no confiar en `X-Forwarded-For`; detrás de un proxy inverso debe configurarse de forma explícita y segura junto al rate limiting compartido.
+- **Auto-registro:** una ficha solo puede auto-vincularse si está activa, coincide el teléfono, tiene email no nulo e igual al de la cuenta, y no está vinculada a otro usuario activo; cualquier fallo devuelve el mismo `400 INVALID_CLIENT_LINK`.
+- **Alcance de admins con tienda:** `get` oculta usuarios de otra tienda como `404`; `list` filtra por su tienda y rechaza filtros de otra tienda con `403`; `update` oculta otra tienda (`404`), rechaza modificar otros admins y asignar roles `admin`/`client` o cambiar tienda (`403`); `create` solo permite crear manicuristas de su propia tienda; ningún admin puede cambiar su propio `storeId` ni sus roles.
+- **Baja lógica:** `DELETE /users/:id` sigue siendo la única baja, con las reglas de alcance, citas futuras activas, último admin y revocación de sesiones ya descritas.
+
 ## Catálogo de servicios
 
 ### Nota de seguridad del catálogo

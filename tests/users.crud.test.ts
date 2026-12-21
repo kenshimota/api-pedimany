@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import request from 'supertest';
 import { authHeader, createAuthTestApp, createAuthWorld } from './helpers/authWorld';
+import { INVALID_CREATE_USER_PAYLOADS } from './helpers/invalidUserPayloads';
 
 test('admin user CRUD supports multiple roles, store assignment and client links', async () => {
   const world = await createAuthWorld();
@@ -103,116 +104,7 @@ test('user creation and update enforce roles, store scope and safe references', 
   const app = createAuthTestApp(world);
   const admin = await authHeader(app, 'admin@example.com', 'Admin1234');
 
-  const invalidPayloads: Array<{ payload: Record<string, unknown>; status: number }> = [
-    {
-      payload: {
-        fullName: 'Sin Rol',
-        email: 'x1@example.com',
-        password: 'Client1234',
-        roles: [],
-      },
-      status: 400,
-    },
-    {
-      payload: {
-        fullName: 'Duplicado',
-        email: 'x2@example.com',
-        password: 'Client1234',
-        roles: ['admin', 'admin'],
-      },
-      status: 400,
-    },
-    {
-      payload: {
-        fullName: 'Escalada',
-        email: 'x3@example.com',
-        password: 'Client1234',
-        roles: ['super_admin'],
-      },
-      status: 403,
-    },
-    {
-      payload: {
-        fullName: 'Desconocido',
-        email: 'x4@example.com',
-        password: 'Client1234',
-        roles: ['owner'],
-      },
-      status: 400,
-    },
-    {
-      payload: {
-        fullName: 'Sin Tienda',
-        email: 'x5@example.com',
-        password: 'Client1234',
-        roles: ['manicurist'],
-      },
-      status: 400,
-    },
-    {
-      payload: {
-        fullName: 'Clienta Con Tienda',
-        email: 'x6@example.com',
-        password: 'Client1234',
-        roles: ['client'],
-        storeId: 1,
-      },
-      status: 400,
-    },
-    {
-      payload: {
-        fullName: 'Roles Incompatibles',
-        email: 'x7@example.com',
-        password: 'Client1234',
-        roles: ['client', 'manicurist'],
-        storeId: 1,
-      },
-      status: 400,
-    },
-    {
-      payload: {
-        fullName: 'Tienda Inexistente',
-        email: 'x8@example.com',
-        password: 'Client1234',
-        roles: ['manicurist'],
-        storeId: 999,
-      },
-      status: 400,
-    },
-    {
-      payload: {
-        fullName: 'Clienta Inválida',
-        email: 'x9@example.com',
-        password: 'Client1234',
-        roles: ['client'],
-        clientIds: [999],
-      },
-      status: 400,
-    },
-    {
-      payload: {
-        fullName: 'Misma Tienda',
-        email: 'x10@example.com',
-        password: 'Client1234',
-        roles: ['client'],
-        clientIds: [10, 30],
-      },
-      status: 400,
-    },
-    {
-      payload: {
-        fullName: 'Escalada',
-        email: 'x11@example.com',
-        password: 'Client1234',
-        roles: ['admin'],
-        storeId: 1,
-        unknown: true,
-      },
-      status: 400,
-    },
-  ];
-
-  for (const { payload, status } of invalidPayloads) {
+  for (const { payload, status } of INVALID_CREATE_USER_PAYLOADS) {
     const response = await request(app).post('/api/v1/users').set(admin).send(payload);
     assert.equal(response.status, status);
   }

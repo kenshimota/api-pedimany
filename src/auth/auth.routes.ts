@@ -2,8 +2,7 @@ import { Router, type Request } from 'express';
 import type { ClientRepository } from '../clients/client.repository';
 import type { UserRepository } from '../users/user.repository';
 import { denyUnauthenticated, requireActor, type AuthenticateMiddleware } from './actor';
-import { AuthService } from './auth.service';
-import type { LoginRateLimiter } from './login.rate-limiter';
+import { AuthService, type AuthRateLimiters } from './auth.service';
 import type { SessionRepository } from './session.repository';
 
 export interface AuthRouterDependencies {
@@ -13,11 +12,11 @@ export interface AuthRouterDependencies {
   authenticate?: AuthenticateMiddleware;
   clock?: () => Date;
   sessionTtlMs?: number;
-  rateLimiter?: LoginRateLimiter;
+  rateLimiters?: Partial<AuthRateLimiters>;
 }
 
 /**
- * Extracts a network identifier for login rate limiting.
+ * Extracts a network identifier for auth rate limiting.
  *
  * @param req - Incoming request.
  * @returns Remote IP or a generic fallback key.
@@ -40,7 +39,7 @@ export function createAuthRouter(dependencies: AuthRouterDependencies): Router {
     clientRepository: dependencies.clientRepository,
     clock: dependencies.clock,
     sessionTtlMs: dependencies.sessionTtlMs,
-    rateLimiter: dependencies.rateLimiter,
+    rateLimiters: dependencies.rateLimiters,
   });
   const authenticate = dependencies.authenticate ?? denyUnauthenticated;
   const router = Router();
@@ -56,7 +55,7 @@ export function createAuthRouter(dependencies: AuthRouterDependencies): Router {
   });
 
   router.post('/register', async (req, res) => {
-    const profile = await service.register(req.body);
+    const profile = await service.register(req.body, resolveClientKey(req));
     res.status(201).json({ data: profile });
   });
 

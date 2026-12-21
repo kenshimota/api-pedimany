@@ -4,7 +4,7 @@ import request from 'supertest';
 import { createApp } from '../../src/app';
 import { createAuthenticateMiddleware } from '../../src/auth/authenticate.middleware';
 import { hashPassword } from '../../src/auth/password';
-import type { LoginRateLimiter } from '../../src/auth/login.rate-limiter';
+import type { AuthRateLimiters } from '../../src/auth/auth.service';
 import type { ClientRepository } from '../../src/clients/client.repository';
 import type { UpcomingAppointmentChecker } from '../../src/users/upcoming-appointment.checker';
 import { createClientTestEnv } from './clientTestApp';
@@ -33,7 +33,7 @@ export interface AuthWorld {
 export interface AuthTestAppOptions {
   clock?: () => Date;
   sessionTtlMs?: number;
-  rateLimiter?: LoginRateLimiter;
+  rateLimiters?: Partial<AuthRateLimiters>;
   withClientsRoute?: boolean;
   upcomingAppointmentChecker?: UpcomingAppointmentChecker;
 }
@@ -161,7 +161,7 @@ export async function createAuthWorld(): Promise<AuthWorld> {
     email: 'clienta@example.com',
     passwordHash: passwordHashes.client,
     roles: ['client'],
-    clientIds: [10],
+    clientIds: [30],
   });
   userRepository.seedUser({
     id: 99,
@@ -212,7 +212,7 @@ export function createAuthTestApp(world: AuthWorld, options: AuthTestAppOptions 
       authenticate,
       clock,
       sessionTtlMs: options.sessionTtlMs,
-      rateLimiter: options.rateLimiter,
+      rateLimiters: options.rateLimiters,
     },
     users: {
       userRepository: world.userRepository,

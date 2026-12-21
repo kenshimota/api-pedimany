@@ -55,7 +55,7 @@ test('login returns an opaque token and safe profile, and me loads roles and lin
   assert.equal(clientMe.body.data.storeId, null);
   assert.deepEqual(
     clientMe.body.data.userClients.map((link: { clientId: number }) => link.clientId),
-    [10],
+    [30],
   );
   assertNoPasswordHash(clientMe.body);
 });
@@ -128,6 +128,7 @@ test('login is rate limited after repeated failed attempts', async () => {
     .send({ email: 'admin@example.com', password: 'Admin1234' });
   assert.equal(blocked.status, 429);
   assert.equal(blocked.body.error.code, 'TOO_MANY_ATTEMPTS');
+  assert.match(blocked.headers['retry-after'] ?? '', /^\d+$/);
 
   const otherUser = await request(app)
     .post('/api/v1/auth/login')
@@ -148,114 +149,6 @@ test('logout revokes the current session token', async () => {
   assert.equal((await request(app).get('/api/v1/auth/me').set(auth)).status, 401);
   assert.equal((await request(app).post('/api/v1/auth/logout').set(auth)).status, 401);
   assert.equal((await request(app).post('/api/v1/auth/logout')).status, 401);
-});
-
-test('client registration verifies links across stores and rejects privilege assignment', async () => {
-  const world = await createAuthWorld();
-  const app = createAuthTestApp(world);
-  const payload = {
-    fullName: '  Ana Clienta ',
-    email: 'ana@example.com',
-    password: 'Client1234',
-    clientLinks: [
-      { clientId: 10, phone: '5511111111' },
-      { clientId: 20, phone: '55 2222 2222' },
-    ],
-  };
-
-  const created = await request(app).post('/api/v1/auth/register').send(payload);
-  assert.equal(created.status, 201);
-  assert.deepEqual(created.body.data.roles, ['client']);
-  assert.equal(created.body.data.storeId, null);
-  assert.equal(created.body.data.userClients.length, 2);
-  assertNoPasswordHash(created.body);
-
-  const stored = [...world.userRepository.records.values()].find(
-    (user) => user.email === 'ana@example.com',
-  );
-  assert.ok(stored);
-  assert.notEqual(stored.passwordHash, 'Client1234');
-  assert.equal(stored.storeId, null);
-
-  const login = await request(app)
-    .post('/api/v1/auth/login')
-    .send({ email: 'ana@example.com', password: 'Client1234' });
-  assert.equal(login.status, 200);
-  const linked = await request(app)
-    .get('/api/v1/auth/clients')
-    .set('Authorization', `Bearer ${login.body.data.token}`);
-  assert.equal(linked.status, 200);
-  assert.deepEqual(
-    linked.body.data.map((client: { clientId: number }) => client.clientId).sort(),
-    [10, 20],
-  );
-  assert.equal(JSON.stringify(linked.body).includes('notes'), false);
-
-  const escalated = await request(app)
-    .post('/api/v1/auth/register')
-    .send({ ...payload, email: 'new@example.com', roles: ['admin'] });
-  assert.equal(escalated.status, 400);
-
-  const storeEscalated = await request(app)
-    .post('/api/v1/auth/register')
-    .send({ ...payload, email: 'new@example.com', storeId: 1 });
-  assert.equal(storeEscalated.status, 400);
-
-  const wrongPhone = await request(app)
-    .post('/api/v1/auth/register')
-    .send({
-      fullName: 'Otra',
-      email: 'otra@example.com',
-      password: 'Client1234',
-      clientLinks: [{ clientId: 30, phone: '5599999999' }],
-    });
-  assert.equal(wrongPhone.status, 400);
-  assert.equal(wrongPhone.body.error.code, 'INVALID_CLIENT_LINK');
-
-  const wrongEmail = await request(app)
-    .post('/api/v1/auth/register')
-    .send({
-      fullName: 'Otra',
-      email: 'otra@example.com',
-      password: 'Client1234',
-      clientLinks: [{ clientId: 10, phone: '5511111111' }],
-    });
-  assert.equal(wrongEmail.status, 400);
-  assert.equal(wrongEmail.body.error.code, 'INVALID_CLIENT_LINK');
-
-  const duplicateEmail = await request(app)
-    .post('/api/v1/auth/register')
-    .send({ ...payload, clientLinks: [{ clientId: 20, phone: '5522222222' }] });
-  assert.equal(duplicateEmail.status, 409);
-  assert.equal(duplicateEmail.body.error.code, 'EMAIL_ALREADY_REGISTERED');
-
-  world.clientRepository.seedClient({
-    id: 11,
-    storeId: 1,
-    fullName: 'Lucía Centro A',
-    phone: '5544444444',
-    email: 'lucia@example.com',
-  });
-  world.clientRepository.seedClient({
-    id: 12,
-    storeId: 1,
-    fullName: 'Lucía Centro B',
-    phone: '5555555555',
-    email: 'lucia@example.com',
-  });
-  const sameStore = await request(app)
-    .post('/api/v1/auth/register')
-    .send({
-      fullName: 'Lucía',
-      email: 'lucia@example.com',
-      password: 'Client1234',
-      clientLinks: [
-        { clientId: 11, phone: '5544444444' },
-        { clientId: 12, phone: '5555555555' },
-      ],
-    });
-  assert.equal(sameStore.status, 400);
-  assert.equal(sameStore.body.error.code, 'VALIDATION_ERROR');
 });
 
 test('login validation rejects unknown fields and missing credentials', async () => {

@@ -34,129 +34,120 @@ export interface DatabaseModels {
 }
 
 /**
+ * Initializes every Sequelize model without registering associations.
+ *
+ * @param sequelize - Sequelize instance where models are registered.
+ * @returns Map of initialized models.
+ */
+function initializeModels(sequelize: Sequelize): DatabaseModels {
+  return {
+    Store: defineStoreModel(sequelize),
+    Role: defineRoleModel(sequelize),
+    User: defineUserModel(sequelize),
+    UserRole: defineUserRoleModel(sequelize),
+    UserSession: defineUserSessionModel(sequelize),
+    Client: defineClientModel(sequelize),
+    UserClient: defineUserClientModel(sequelize),
+    ServiceCategory: defineServiceCategoryModel(sequelize),
+    Service: defineServiceModel(sequelize),
+    AppointmentStatus: defineAppointmentStatusModel(sequelize),
+    Appointment: defineAppointmentModel(sequelize),
+    PaymentStatus: definePaymentStatusModel(sequelize),
+    PaymentMethod: definePaymentMethodModel(sequelize),
+    RenderedService: defineRenderedServiceModel(sequelize),
+    Payment: definePaymentModel(sequelize),
+  };
+}
+
+/**
+ * Registers user, role, session and client-link associations.
+ *
+ * @param models - Initialized models map.
+ */
+function registerUserAssociations(models: DatabaseModels): void {
+  const { Store, Role, User, UserRole, UserSession, Client, UserClient } = models;
+
+  Store.hasMany(User, { foreignKey: 'storeId', as: 'users' });
+  User.belongsTo(Store, { foreignKey: 'storeId', as: 'store' });
+
+  User.hasMany(UserRole, { foreignKey: 'userId', as: 'userRoles' });
+  UserRole.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+  Role.hasMany(UserRole, { foreignKey: 'roleId', as: 'userRoles' });
+  UserRole.belongsTo(Role, { foreignKey: 'roleId', as: 'role' });
+
+  User.hasMany(UserSession, { foreignKey: 'userId', as: 'sessions' });
+  UserSession.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
+  Client.hasMany(UserClient, { foreignKey: 'clientId', as: 'userLinks' });
+  UserClient.belongsTo(Client, { foreignKey: 'clientId', as: 'client' });
+  User.hasMany(UserClient, { foreignKey: 'userId', as: 'clientLinks' });
+  UserClient.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+}
+
+/**
+ * Registers catalog, appointment and rendered-service associations.
+ *
+ * @param models - Initialized models map.
+ */
+function registerCatalogAndAppointmentAssociations(models: DatabaseModels): void {
+  const {
+    ServiceCategory,
+    Service,
+    AppointmentStatus,
+    Appointment,
+    Client,
+    PaymentStatus,
+    RenderedService,
+  } = models;
+
+  ServiceCategory.hasMany(Service, { foreignKey: 'categoryId', as: 'services' });
+  Service.belongsTo(ServiceCategory, { foreignKey: 'categoryId', as: 'category' });
+
+  AppointmentStatus.hasMany(Appointment, { foreignKey: 'statusId', as: 'appointments' });
+  Appointment.belongsTo(AppointmentStatus, { foreignKey: 'statusId', as: 'status' });
+  Appointment.belongsTo(Client, { foreignKey: 'clientId', as: 'client' });
+  Appointment.belongsTo(Service, { foreignKey: 'serviceId', as: 'service' });
+
+  PaymentStatus.hasMany(RenderedService, {
+    foreignKey: 'paymentStatusId',
+    as: 'renderedServices',
+  });
+  RenderedService.belongsTo(PaymentStatus, {
+    foreignKey: 'paymentStatusId',
+    as: 'paymentStatus',
+  });
+  RenderedService.belongsTo(Client, { foreignKey: 'clientId', as: 'client' });
+  RenderedService.belongsTo(Service, { foreignKey: 'serviceId', as: 'service' });
+  RenderedService.belongsTo(Appointment, { foreignKey: 'appointmentId', as: 'appointment' });
+}
+
+/**
+ * Registers payment and rendered-service payment associations.
+ *
+ * @param models - Initialized models map.
+ */
+function registerBillingAssociations(models: DatabaseModels): void {
+  const { PaymentMethod, Payment, RenderedService } = models;
+
+  PaymentMethod.hasMany(Payment, { foreignKey: 'paymentMethodId', as: 'payments' });
+  Payment.belongsTo(PaymentMethod, { foreignKey: 'paymentMethodId', as: 'paymentMethod' });
+  RenderedService.hasMany(Payment, { foreignKey: 'renderedServiceId', as: 'payments' });
+  Payment.belongsTo(RenderedService, {
+    foreignKey: 'renderedServiceId',
+    as: 'renderedService',
+  });
+}
+
+/**
  * Registers all Sequelize domain models and their associations.
  *
  * @param sequelize - Sequelize instance where models are registered.
  * @returns Map of initialized models.
  */
 export function defineModels(sequelize: Sequelize): DatabaseModels {
-  const StoreModel = defineStoreModel(sequelize);
-  const RoleModel = defineRoleModel(sequelize);
-  const UserModel = defineUserModel(sequelize);
-  const UserRoleModel = defineUserRoleModel(sequelize);
-  const UserSessionModel = defineUserSessionModel(sequelize);
-  const ClientModel = defineClientModel(sequelize);
-  const UserClientModel = defineUserClientModel(sequelize);
-  const ServiceCategoryModel = defineServiceCategoryModel(sequelize);
-  const ServiceModel = defineServiceModel(sequelize);
-  const AppointmentStatusModel = defineAppointmentStatusModel(sequelize);
-  const AppointmentModel = defineAppointmentModel(sequelize);
-  const PaymentStatusModel = definePaymentStatusModel(sequelize);
-  const PaymentMethodModel = definePaymentMethodModel(sequelize);
-  const RenderedServiceModel = defineRenderedServiceModel(sequelize);
-  const PaymentModel = definePaymentModel(sequelize);
-
-  StoreModel.hasMany(UserModel, { foreignKey: 'storeId', as: 'users' });
-  UserModel.belongsTo(StoreModel, { foreignKey: 'storeId', as: 'store' });
-
-  UserModel.hasMany(UserRoleModel, { foreignKey: 'userId', as: 'userRoles' });
-  UserRoleModel.belongsTo(UserModel, { foreignKey: 'userId', as: 'user' });
-  RoleModel.hasMany(UserRoleModel, { foreignKey: 'roleId', as: 'userRoles' });
-  UserRoleModel.belongsTo(RoleModel, { foreignKey: 'roleId', as: 'role' });
-
-  UserModel.hasMany(UserSessionModel, { foreignKey: 'userId', as: 'sessions' });
-  UserSessionModel.belongsTo(UserModel, { foreignKey: 'userId', as: 'user' });
-
-  ClientModel.hasMany(UserClientModel, {
-    foreignKey: 'clientId',
-    as: 'userLinks',
-  });
-  UserClientModel.belongsTo(ClientModel, {
-    foreignKey: 'clientId',
-    as: 'client',
-  });
-  UserModel.hasMany(UserClientModel, { foreignKey: 'userId', as: 'clientLinks' });
-  UserClientModel.belongsTo(UserModel, { foreignKey: 'userId', as: 'user' });
-
-  ServiceCategoryModel.hasMany(ServiceModel, {
-    foreignKey: 'categoryId',
-    as: 'services',
-  });
-  ServiceModel.belongsTo(ServiceCategoryModel, {
-    foreignKey: 'categoryId',
-    as: 'category',
-  });
-
-  AppointmentStatusModel.hasMany(AppointmentModel, {
-    foreignKey: 'statusId',
-    as: 'appointments',
-  });
-  AppointmentModel.belongsTo(AppointmentStatusModel, {
-    foreignKey: 'statusId',
-    as: 'status',
-  });
-  AppointmentModel.belongsTo(ClientModel, {
-    foreignKey: 'clientId',
-    as: 'client',
-  });
-  AppointmentModel.belongsTo(ServiceModel, {
-    foreignKey: 'serviceId',
-    as: 'service',
-  });
-
-  PaymentStatusModel.hasMany(RenderedServiceModel, {
-    foreignKey: 'paymentStatusId',
-    as: 'renderedServices',
-  });
-  RenderedServiceModel.belongsTo(PaymentStatusModel, {
-    foreignKey: 'paymentStatusId',
-    as: 'paymentStatus',
-  });
-  RenderedServiceModel.belongsTo(ClientModel, {
-    foreignKey: 'clientId',
-    as: 'client',
-  });
-  RenderedServiceModel.belongsTo(ServiceModel, {
-    foreignKey: 'serviceId',
-    as: 'service',
-  });
-  RenderedServiceModel.belongsTo(AppointmentModel, {
-    foreignKey: 'appointmentId',
-    as: 'appointment',
-  });
-
-  PaymentMethodModel.hasMany(PaymentModel, {
-    foreignKey: 'paymentMethodId',
-    as: 'payments',
-  });
-  PaymentModel.belongsTo(PaymentMethodModel, {
-    foreignKey: 'paymentMethodId',
-    as: 'paymentMethod',
-  });
-  RenderedServiceModel.hasMany(PaymentModel, {
-    foreignKey: 'renderedServiceId',
-    as: 'payments',
-  });
-  PaymentModel.belongsTo(RenderedServiceModel, {
-    foreignKey: 'renderedServiceId',
-    as: 'renderedService',
-  });
-
-  return {
-    Store: StoreModel,
-    Role: RoleModel,
-    User: UserModel,
-    UserRole: UserRoleModel,
-    UserSession: UserSessionModel,
-    Client: ClientModel,
-    UserClient: UserClientModel,
-    ServiceCategory: ServiceCategoryModel,
-    Service: ServiceModel,
-    AppointmentStatus: AppointmentStatusModel,
-    Appointment: AppointmentModel,
-    PaymentStatus: PaymentStatusModel,
-    PaymentMethod: PaymentMethodModel,
-    RenderedService: RenderedServiceModel,
-    Payment: PaymentModel,
-  };
+  const models = initializeModels(sequelize);
+  registerUserAssociations(models);
+  registerCatalogAndAppointmentAssociations(models);
+  registerBillingAssociations(models);
+  return models;
 }
