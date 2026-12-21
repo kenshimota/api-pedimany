@@ -1,10 +1,12 @@
 import type { StoreRepository } from '../../src/stores/store.repository';
-import type {
-  CreateStoreData,
-  StoreListQuery,
-  StoreListRepositoryResult,
-  StoreRecord,
-  UpdateStoreData,
+import {
+  STORE_VERIFICATION_UNVERIFIED,
+  type CreateStoreData,
+  type StoreListQuery,
+  type StoreListRepositoryResult,
+  type StoreRecord,
+  type StoreVerificationStatusName,
+  type UpdateStoreData,
 } from '../../src/stores/store.types';
 
 const FIXED_DATE = new Date('2026-01-01T00:00:00.000Z');
@@ -16,6 +18,10 @@ export interface SeedStoreInput {
   address?: string | null;
   phone?: string | null;
   active?: boolean;
+  verificationStatus?: StoreVerificationStatusName;
+  verifiedAt?: Date | null;
+  verifiedByUserId?: number | null;
+  verificationNotes?: string | null;
 }
 
 /**
@@ -33,6 +39,7 @@ export class InMemoryStoreRepository implements StoreRepository {
    */
   public seedStore(input: SeedStoreInput): StoreRecord {
     const id = input.id ?? this.nextStoreId;
+    const verificationStatus = input.verificationStatus ?? STORE_VERIFICATION_UNVERIFIED;
     this.nextStoreId = Math.max(this.nextStoreId, id + 1);
     const record: StoreRecord = {
       id,
@@ -40,6 +47,10 @@ export class InMemoryStoreRepository implements StoreRepository {
       address: input.address ?? null,
       phone: input.phone ?? null,
       active: input.active ?? true,
+      verificationStatus,
+      verifiedAt: input.verifiedAt ?? null,
+      verifiedByUserId: input.verifiedByUserId ?? null,
+      verificationNotes: input.verificationNotes ?? null,
       createdAt: FIXED_DATE,
       updatedAt: FIXED_DATE,
     };
@@ -48,7 +59,7 @@ export class InMemoryStoreRepository implements StoreRepository {
   }
 
   /**
-   * Persists a new store record.
+   * Persists a new store record with unverified defaults.
    *
    * @param data - Normalized store fields.
    * @returns Created record.
@@ -58,6 +69,10 @@ export class InMemoryStoreRepository implements StoreRepository {
       id: this.nextStoreId,
       ...data,
       active: true,
+      verificationStatus: STORE_VERIFICATION_UNVERIFIED,
+      verifiedAt: null,
+      verifiedByUserId: null,
+      verificationNotes: null,
       createdAt: FIXED_DATE,
       updatedAt: FIXED_DATE,
     };
@@ -87,6 +102,11 @@ export class InMemoryStoreRepository implements StoreRepository {
     const search = query.search?.toLowerCase();
     const filtered = [...this.records.values()]
       .filter((record) => query.active === undefined || record.active === query.active)
+      .filter(
+        (record) =>
+          query.verificationStatus === undefined ||
+          record.verificationStatus === query.verificationStatus,
+      )
       .filter((record) => {
         if (!search) {
           return true;

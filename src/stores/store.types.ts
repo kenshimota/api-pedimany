@@ -1,12 +1,22 @@
 import type { ServiceRecord } from '../catalog/service.types';
 import type { ListRepositoryResult, PaginatedListResult } from '../catalog/catalog.types';
 
+export const STORE_VERIFICATION_UNVERIFIED = 'unverified';
+export const STORE_VERIFICATION_VERIFIED = 'verified';
+
+export type StoreVerificationStatusName =
+  typeof STORE_VERIFICATION_UNVERIFIED | typeof STORE_VERIFICATION_VERIFIED;
+
 export interface StoreRecord {
   id: number;
   name: string;
   address: string | null;
   phone: string | null;
   active: boolean;
+  verificationStatus: StoreVerificationStatusName;
+  verifiedAt: Date | null;
+  verifiedByUserId: number | null;
+  verificationNotes: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -16,6 +26,7 @@ export interface PublicStoreRecord {
   name: string;
   address: string | null;
   phone: string | null;
+  verificationStatus: StoreVerificationStatusName;
 }
 
 export interface StoreManicuristSummary {
@@ -64,6 +75,7 @@ export interface ListStoresInput {
 export interface StoreListQuery {
   search?: string;
   active?: boolean;
+  verificationStatus?: StoreVerificationStatusName;
   limit: number;
   offset: number;
 }

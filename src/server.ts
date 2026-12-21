@@ -1,6 +1,6 @@
 import type { Server } from 'node:http';
 import type { Sequelize } from 'sequelize';
-import { createApp } from './app';
+import { createApp, type AppDependencies } from './app';
 import { SequelizeManicuristDirectory } from './appointments/sequelize.manicurist.directory';
 import { SequelizeAppointmentStatusRepository } from './appointments/sequelize.appointment-status.repository';
 import { SequelizeAppointmentRepository } from './appointments/sequelize.appointment.repository';
@@ -12,11 +12,12 @@ import { SequelizeRenderedServiceRepository } from './billing/sequelize.rendered
 import { SequelizeServiceCategoryRepository } from './catalog/sequelize.category.repository';
 import { SequelizeServiceRepository } from './catalog/sequelize.service.repository';
 import { SequelizeClientRepository } from './clients/sequelize.client.repository';
-import { loadEnv } from './config/env';
+import { loadEnv, type Env } from './config/env';
 import { createSequelize } from './database/sequelize';
 import { defineModels, type DatabaseModels } from './models';
 import { SequelizeStoreRepository } from './stores/sequelize.store.repository';
 import { SequelizeStoreManicuristDirectory } from './stores/sequelize.store-manicurist.directory';
+import { SequelizeStoreVerificationRepository } from './stores/sequelize.store-verification.repository';
 import { SequelizeUpcomingAppointmentChecker } from './users/upcoming-appointment.checker';
 import { SequelizeUserRepository } from './users/sequelize.user.repository';
 
@@ -88,6 +89,142 @@ function buildAuthWiring(models: DatabaseModels, sessionTtlMs: number) {
   };
 }
 
+interface ServerRepositories {
+  storeRepository: SequelizeStoreRepository;
+  storeVerificationRepository: SequelizeStoreVerificationRepository;
+  clientRepository: SequelizeClientRepository;
+  serviceCategoryRepository: SequelizeServiceCategoryRepository;
+  serviceRepository: SequelizeServiceRepository;
+  appointmentStatusRepository: SequelizeAppointmentStatusRepository;
+  appointmentRepository: SequelizeAppointmentRepository;
+  paymentStatusRepository: SequelizePaymentStatusRepository;
+  paymentMethodRepository: SequelizePaymentMethodRepository;
+  renderedServiceRepository: SequelizeRenderedServiceRepository;
+  manicuristDirectory: SequelizeManicuristDirectory;
+  storeManicuristDirectory: SequelizeStoreManicuristDirectory;
+  upcomingAppointmentChecker: SequelizeUpcomingAppointmentChecker;
+}
+
+/**
+ * Instantiates every Sequelize-backed repository, directory and checker.
+ *
+ * @param models - Registered Sequelize models.
+ * @returns Server repositories and domain helper ports.
+ */
+function buildRepositories(models: DatabaseModels): ServerRepositories {
+  return {
+    storeRepository: new SequelizeStoreRepository(models),
+    storeVerificationRepository: new SequelizeStoreVerificationRepository(models),
+    clientRepository: new SequelizeClientRepository(models),
+    serviceCategoryRepository: new SequelizeServiceCategoryRepository(models),
+    serviceRepository: new SequelizeServiceRepository(models),
+    appointmentStatusRepository: new SequelizeAppointmentStatusRepository(models),
+    appointmentRepository: new SequelizeAppointmentRepository(models),
+    paymentStatusRepository: new SequelizePaymentStatusRepository(models),
+    paymentMethodRepository: new SequelizePaymentMethodRepository(models),
+    renderedServiceRepository: new SequelizeRenderedServiceRepository(models),
+    manicuristDirectory: new SequelizeManicuristDirectory(models),
+    storeManicuristDirectory: new SequelizeStoreManicuristDirectory(models),
+    upcomingAppointmentChecker: new SequelizeUpcomingAppointmentChecker(models),
+  };
+}
+
+/**
+ * Assembles the router dependencies consumed by the Express application.
+ *
+ * @param env - Validated environment configuration.
+ * @param sequelize - Sequelize instance used by the health check.
+ * @param repositories - Server repositories and domain helper ports.
+ * @param authWiring - Authentication repositories, middleware and clock.
+ * @returns Application dependencies for router construction.
+ */
+function buildAppDependencies(
+  env: Env,
+  sequelize: Sequelize,
+  repositories: ServerRepositories,
+  authWiring: ReturnType<typeof buildAuthWiring>,
+): AppDependencies {
+  const authenticate = authWiring.authenticate;
+
+  return {
+    env,
+    checkDatabase: async () => {
+      await sequelize.authenticate();
+    },
+    auth: {
+      userRepository: authWiring.userRepository,
+      sessionRepository: authWiring.sessionRepository,
+      clientRepository: repositories.clientRepository,
+      authenticate,
+      clock: authWiring.clock,
+      sessionTtlMs: authWiring.sessionTtlMs,
+    },
+    users: {
+      userRepository: authWiring.userRepository,
+      storeRepository: repositories.storeRepository,
+      clientRepository: repositories.clientRepository,
+      sessionRepository: authWiring.sessionRepository,
+      upcomingAppointmentChecker: repositories.upcomingAppointmentChecker,
+      clock: authWiring.clock,
+      authenticate,
+    },
+    clients: {
+      repository: repositories.clientRepository,
+      authenticate,
+    },
+    serviceCategories: {
+      repository: repositories.serviceCategoryRepository,
+      authenticate,
+    },
+    services: {
+      repository: repositories.serviceRepository,
+      authenticate,
+    },
+    appointments: {
+      repository: repositories.appointmentRepository,
+      statusRepository: repositories.appointmentStatusRepository,
+      clientRepository: repositories.clientRepository,
+      serviceRepository: repositories.serviceRepository,
+      storeRepository: repositories.storeRepository,
+      manicuristDirectory: repositories.manicuristDirectory,
+      authenticate,
+    },
+    appointmentStatuses: {
+      repository: repositories.appointmentStatusRepository,
+      authenticate,
+    },
+    renderedServices: {
+      repository: repositories.renderedServiceRepository,
+      statusRepository: repositories.paymentStatusRepository,
+      methodRepository: repositories.paymentMethodRepository,
+      clientRepository: repositories.clientRepository,
+      serviceRepository: repositories.serviceRepository,
+      appointmentRepository: repositories.appointmentRepository,
+      authenticate,
+    },
+    paymentStatuses: {
+      repository: repositories.paymentStatusRepository,
+      authenticate,
+    },
+    paymentMethods: {
+      repository: repositories.paymentMethodRepository,
+      authenticate,
+    },
+    stores: {
+      repository: repositories.storeRepository,
+      serviceRepository: repositories.serviceRepository,
+      manicuristDirectory: repositories.storeManicuristDirectory,
+      authenticate,
+    },
+    superAdminStores: {
+      repository: repositories.storeRepository,
+      verificationRepository: repositories.storeVerificationRepository,
+      clock: authWiring.clock,
+      authenticate,
+    },
+  };
+}
+
 /**
  * Validates configuration, creates the database client and starts the HTTP server.
  *
@@ -97,91 +234,9 @@ async function startServer(): Promise<void> {
   const env = loadEnv();
   const sequelize = createSequelize(env);
   const models = defineModels(sequelize);
-  const storeRepository = new SequelizeStoreRepository(models);
-  const clientRepository = new SequelizeClientRepository(models);
-  const serviceCategoryRepository = new SequelizeServiceCategoryRepository(models);
-  const serviceRepository = new SequelizeServiceRepository(models);
-  const appointmentStatusRepository = new SequelizeAppointmentStatusRepository(models);
-  const appointmentRepository = new SequelizeAppointmentRepository(models);
-  const paymentStatusRepository = new SequelizePaymentStatusRepository(models);
-  const paymentMethodRepository = new SequelizePaymentMethodRepository(models);
-  const renderedServiceRepository = new SequelizeRenderedServiceRepository(models);
-  const manicuristDirectory = new SequelizeManicuristDirectory(models);
-  const storeManicuristDirectory = new SequelizeStoreManicuristDirectory(models);
-  const upcomingAppointmentChecker = new SequelizeUpcomingAppointmentChecker(models);
+  const repositories = buildRepositories(models);
   const authWiring = buildAuthWiring(models, env.authSessionTtlMinutes * 60_000);
-  const authenticate = authWiring.authenticate;
-  const app = createApp({
-    env,
-    checkDatabase: async () => {
-      await sequelize.authenticate();
-    },
-    auth: {
-      userRepository: authWiring.userRepository,
-      sessionRepository: authWiring.sessionRepository,
-      clientRepository,
-      authenticate,
-      clock: authWiring.clock,
-      sessionTtlMs: authWiring.sessionTtlMs,
-    },
-    users: {
-      userRepository: authWiring.userRepository,
-      storeRepository,
-      clientRepository,
-      sessionRepository: authWiring.sessionRepository,
-      upcomingAppointmentChecker,
-      clock: authWiring.clock,
-      authenticate,
-    },
-    clients: {
-      repository: clientRepository,
-      authenticate,
-    },
-    serviceCategories: {
-      repository: serviceCategoryRepository,
-      authenticate,
-    },
-    services: {
-      repository: serviceRepository,
-      authenticate,
-    },
-    appointments: {
-      repository: appointmentRepository,
-      statusRepository: appointmentStatusRepository,
-      clientRepository,
-      serviceRepository,
-      storeRepository,
-      manicuristDirectory,
-      authenticate,
-    },
-    appointmentStatuses: {
-      repository: appointmentStatusRepository,
-      authenticate,
-    },
-    renderedServices: {
-      repository: renderedServiceRepository,
-      statusRepository: paymentStatusRepository,
-      methodRepository: paymentMethodRepository,
-      clientRepository,
-      serviceRepository,
-      appointmentRepository,
-      authenticate,
-    },
-    paymentStatuses: {
-      repository: paymentStatusRepository,
-      authenticate,
-    },
-    paymentMethods: {
-      repository: paymentMethodRepository,
-      authenticate,
-    },
-    stores: {
-      repository: storeRepository,
-      serviceRepository,
-      manicuristDirectory: storeManicuristDirectory,
-      authenticate,
-    },
-  });
+  const app = createApp(buildAppDependencies(env, sequelize, repositories, authWiring));
 
   const server = app.listen(env.port, () => {
     console.log(`API listening on port ${env.port}`);

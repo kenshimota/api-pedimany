@@ -16,6 +16,7 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { createV1Router } from './routes/v1';
 import type { DatabaseHealthCheck } from './routes/v1/health.routes';
 import type { StoresRouterDependencies } from './stores/store.routes';
+import type { SuperAdminStoresRouterDependencies } from './super-admin/super-admin.stores.routes';
 import type { UsersRouterDependencies } from './users/user.routes';
 
 const PAYLOAD_LIMIT = '100kb';
@@ -34,6 +35,7 @@ export interface AppDependencies {
   stores?: StoresRouterDependencies;
   auth?: AuthRouterDependencies;
   users?: UsersRouterDependencies;
+  superAdminStores?: SuperAdminStoresRouterDependencies;
 }
 
 /**
@@ -57,6 +59,7 @@ export function createApp({
   stores,
   auth,
   users,
+  superAdminStores,
 }: AppDependencies): Express {
   const app = express();
 
@@ -84,6 +87,7 @@ export function createApp({
       stores,
       auth,
       users,
+      superAdminStores,
     ),
   );
   app.use(notFoundHandler);

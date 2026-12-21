@@ -10,6 +10,14 @@ import { Role, defineRoleModel } from './role.model';
 import { Service, defineServiceModel } from './service.model';
 import { ServiceCategory, defineServiceCategoryModel } from './service-category.model';
 import { Store, defineStoreModel } from './store.model';
+import {
+  StoreVerificationEvent,
+  defineStoreVerificationEventModel,
+} from './store-verification-event.model';
+import {
+  StoreVerificationStatus,
+  defineStoreVerificationStatusModel,
+} from './store-verification-status.model';
 import { UserClient, defineUserClientModel } from './user-client.model';
 import { UserRole, defineUserRoleModel } from './user-role.model';
 import { UserSession, defineUserSessionModel } from './user-session.model';
@@ -17,6 +25,8 @@ import { User, defineUserModel } from './user.model';
 
 export interface DatabaseModels {
   Store: ModelStatic<Store>;
+  StoreVerificationStatus: ModelStatic<StoreVerificationStatus>;
+  StoreVerificationEvent: ModelStatic<StoreVerificationEvent>;
   Role: ModelStatic<Role>;
   User: ModelStatic<User>;
   UserRole: ModelStatic<UserRole>;
@@ -42,6 +52,8 @@ export interface DatabaseModels {
 function initializeModels(sequelize: Sequelize): DatabaseModels {
   return {
     Store: defineStoreModel(sequelize),
+    StoreVerificationStatus: defineStoreVerificationStatusModel(sequelize),
+    StoreVerificationEvent: defineStoreVerificationEventModel(sequelize),
     Role: defineRoleModel(sequelize),
     User: defineUserModel(sequelize),
     UserRole: defineUserRoleModel(sequelize),
@@ -65,10 +77,37 @@ function initializeModels(sequelize: Sequelize): DatabaseModels {
  * @param models - Initialized models map.
  */
 function registerUserAssociations(models: DatabaseModels): void {
-  const { Store, Role, User, UserRole, UserSession, Client, UserClient } = models;
+  const {
+    Store,
+    StoreVerificationStatus,
+    StoreVerificationEvent,
+    Role,
+    User,
+    UserRole,
+    UserSession,
+    Client,
+    UserClient,
+  } = models;
 
   Store.hasMany(User, { foreignKey: 'storeId', as: 'users' });
   User.belongsTo(Store, { foreignKey: 'storeId', as: 'store' });
+
+  Store.belongsTo(StoreVerificationStatus, {
+    foreignKey: 'verificationStatusId',
+    as: 'verificationStatus',
+  });
+  StoreVerificationStatus.hasMany(Store, {
+    foreignKey: 'verificationStatusId',
+    as: 'stores',
+  });
+  Store.belongsTo(User, { foreignKey: 'verifiedByUserId', as: 'verifiedBy' });
+  Store.hasMany(StoreVerificationEvent, { foreignKey: 'storeId', as: 'verificationEvents' });
+  StoreVerificationEvent.belongsTo(Store, { foreignKey: 'storeId', as: 'store' });
+  StoreVerificationEvent.belongsTo(StoreVerificationStatus, {
+    foreignKey: 'verificationStatusId',
+    as: 'verificationStatus',
+  });
+  StoreVerificationEvent.belongsTo(User, { foreignKey: 'changedByUserId', as: 'changedBy' });
 
   User.hasMany(UserRole, { foreignKey: 'userId', as: 'userRoles' });
   UserRole.belongsTo(User, { foreignKey: 'userId', as: 'user' });
