@@ -12,7 +12,7 @@ export interface ClientsRouterDependencies {
  * Builds the `/api/v1/clients` router with base authentication and role scope.
  *
  * When no authentication middleware is provided, every request fails closed
- * with 401 until issue #6 supplies real session authentication.
+ * with 401; production supplies the real bearer session middleware.
  *
  * @param dependencies - Client repository and optional authentication middleware.
  * @returns Express router for client management.

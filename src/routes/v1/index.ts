@@ -7,6 +7,7 @@ import {
   createAppointmentsRouter,
   type AppointmentsRouterDependencies,
 } from '../../appointments/appointment.routes';
+import { createAuthRouter, type AuthRouterDependencies } from '../../auth/auth.routes';
 import {
   createPaymentMethodsRouter,
   type PaymentMethodsRouterDependencies,
@@ -29,6 +30,7 @@ import {
 } from '../../catalog/service.routes';
 import { createClientsRouter, type ClientsRouterDependencies } from '../../clients/client.routes';
 import { createStoresRouter, type StoresRouterDependencies } from '../../stores/store.routes';
+import { createUsersRouter, type UsersRouterDependencies } from '../../users/user.routes';
 import { type DatabaseHealthCheck, createHealthRouter } from './health.routes';
 
 /**
@@ -44,6 +46,8 @@ import { type DatabaseHealthCheck, createHealthRouter } from './health.routes';
  * @param paymentStatuses - Optional payment status catalog router dependencies.
  * @param paymentMethods - Optional payment method catalog router dependencies.
  * @param stores - Optional stores router dependencies.
+ * @param auth - Optional authentication router dependencies.
+ * @param users - Optional admin users router dependencies.
  * @returns Express router mounted under /api/v1.
  */
 export function createV1Router(
@@ -57,10 +61,20 @@ export function createV1Router(
   paymentStatuses?: PaymentStatusesRouterDependencies,
   paymentMethods?: PaymentMethodsRouterDependencies,
   stores?: StoresRouterDependencies,
+  auth?: AuthRouterDependencies,
+  users?: UsersRouterDependencies,
 ): Router {
   const router = Router();
 
   router.use('/health', createHealthRouter(checkDatabase));
+
+  if (auth) {
+    router.use('/auth', createAuthRouter(auth));
+  }
+
+  if (users) {
+    router.use('/users', createUsersRouter(users));
+  }
 
   if (clients) {
     router.use('/clients', createClientsRouter(clients));

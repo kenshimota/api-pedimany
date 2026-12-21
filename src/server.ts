@@ -1,10 +1,11 @@
 import type { Server } from 'node:http';
 import type { Sequelize } from 'sequelize';
 import { createApp } from './app';
-import { FailClosedManicuristDirectory } from './appointments/manicurist.directory';
+import { SequelizeManicuristDirectory } from './appointments/sequelize.manicurist.directory';
 import { SequelizeAppointmentStatusRepository } from './appointments/sequelize.appointment-status.repository';
 import { SequelizeAppointmentRepository } from './appointments/sequelize.appointment.repository';
-import { denyUnauthenticated } from './auth/actor';
+import { createAuthenticateMiddleware } from './auth/authenticate.middleware';
+import { SequelizeSessionRepository } from './auth/sequelize.session.repository';
 import { SequelizePaymentMethodRepository } from './billing/sequelize.payment-method.repository';
 import { SequelizePaymentStatusRepository } from './billing/sequelize.payment-status.repository';
 import { SequelizeRenderedServiceRepository } from './billing/sequelize.rendered-service.repository';
@@ -13,9 +14,11 @@ import { SequelizeServiceRepository } from './catalog/sequelize.service.reposito
 import { SequelizeClientRepository } from './clients/sequelize.client.repository';
 import { loadEnv } from './config/env';
 import { createSequelize } from './database/sequelize';
-import { defineModels } from './models';
+import { defineModels, type DatabaseModels } from './models';
 import { SequelizeStoreRepository } from './stores/sequelize.store.repository';
-import { FailClosedStoreManicuristDirectory } from './stores/store-manicurist.directory';
+import { SequelizeStoreManicuristDirectory } from './stores/sequelize.store-manicurist.directory';
+import { SequelizeUpcomingAppointmentChecker } from './users/upcoming-appointment.checker';
+import { SequelizeUserRepository } from './users/sequelize.user.repository';
 
 /**
  * Registers graceful shutdown handlers for termination signals.
@@ -60,6 +63,32 @@ async function logDatabaseConnectivity(sequelize: Sequelize): Promise<void> {
 }
 
 /**
+ * Builds the real user and session repositories plus authentication middleware.
+ *
+ * @param models - Registered Sequelize models.
+ * @param sessionTtlMs - Session lifetime in milliseconds.
+ * @returns Authentication wiring shared by routers and directories.
+ */
+function buildAuthWiring(models: DatabaseModels, sessionTtlMs: number) {
+  const userRepository = new SequelizeUserRepository(models);
+  const sessionRepository = new SequelizeSessionRepository(models);
+  const clock = () => new Date();
+  const authenticate = createAuthenticateMiddleware({
+    userRepository,
+    sessionRepository,
+    clock,
+  });
+
+  return {
+    userRepository,
+    sessionRepository,
+    authenticate,
+    sessionTtlMs,
+    clock,
+  };
+}
+
+/**
  * Validates configuration, creates the database client and starts the HTTP server.
  *
  * @returns Resolves once the server is listening.
@@ -77,24 +106,44 @@ async function startServer(): Promise<void> {
   const paymentStatusRepository = new SequelizePaymentStatusRepository(models);
   const paymentMethodRepository = new SequelizePaymentMethodRepository(models);
   const renderedServiceRepository = new SequelizeRenderedServiceRepository(models);
-  const manicuristDirectory = new FailClosedManicuristDirectory();
-  const storeManicuristDirectory = new FailClosedStoreManicuristDirectory();
+  const manicuristDirectory = new SequelizeManicuristDirectory(models);
+  const storeManicuristDirectory = new SequelizeStoreManicuristDirectory(models);
+  const upcomingAppointmentChecker = new SequelizeUpcomingAppointmentChecker(models);
+  const authWiring = buildAuthWiring(models, env.authSessionTtlMinutes * 60_000);
+  const authenticate = authWiring.authenticate;
   const app = createApp({
     env,
     checkDatabase: async () => {
       await sequelize.authenticate();
     },
+    auth: {
+      userRepository: authWiring.userRepository,
+      sessionRepository: authWiring.sessionRepository,
+      clientRepository,
+      authenticate,
+      clock: authWiring.clock,
+      sessionTtlMs: authWiring.sessionTtlMs,
+    },
+    users: {
+      userRepository: authWiring.userRepository,
+      storeRepository,
+      clientRepository,
+      sessionRepository: authWiring.sessionRepository,
+      upcomingAppointmentChecker,
+      clock: authWiring.clock,
+      authenticate,
+    },
     clients: {
       repository: clientRepository,
-      authenticate: denyUnauthenticated,
+      authenticate,
     },
     serviceCategories: {
       repository: serviceCategoryRepository,
-      authenticate: denyUnauthenticated,
+      authenticate,
     },
     services: {
       repository: serviceRepository,
-      authenticate: denyUnauthenticated,
+      authenticate,
     },
     appointments: {
       repository: appointmentRepository,
@@ -103,11 +152,11 @@ async function startServer(): Promise<void> {
       serviceRepository,
       storeRepository,
       manicuristDirectory,
-      authenticate: denyUnauthenticated,
+      authenticate,
     },
     appointmentStatuses: {
       repository: appointmentStatusRepository,
-      authenticate: denyUnauthenticated,
+      authenticate,
     },
     renderedServices: {
       repository: renderedServiceRepository,
@@ -116,21 +165,21 @@ async function startServer(): Promise<void> {
       clientRepository,
       serviceRepository,
       appointmentRepository,
-      authenticate: denyUnauthenticated,
+      authenticate,
     },
     paymentStatuses: {
       repository: paymentStatusRepository,
-      authenticate: denyUnauthenticated,
+      authenticate,
     },
     paymentMethods: {
       repository: paymentMethodRepository,
-      authenticate: denyUnauthenticated,
+      authenticate,
     },
     stores: {
       repository: storeRepository,
       serviceRepository,
       manicuristDirectory: storeManicuristDirectory,
-      authenticate: denyUnauthenticated,
+      authenticate,
     },
   });
 

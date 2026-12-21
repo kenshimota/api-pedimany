@@ -12,7 +12,7 @@ export interface ServicesRouterDependencies {
  * Builds the `/api/v1/services` router with base authentication.
  *
  * When no authentication middleware is provided, every request fails closed
- * with 401 until issue #6 supplies real session authentication.
+ * with 401; production supplies the real bearer session middleware.
  *
  * @param dependencies - Service repository and optional authentication middleware.
  * @returns Express router for service catalog management.

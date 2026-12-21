@@ -23,11 +23,14 @@ export interface Env {
   port: number;
   database: DatabaseConfig;
   corsOrigins: string[];
+  authSessionTtlMinutes: number;
 }
 
 const NODE_ENVIRONMENTS: readonly NodeEnvironment[] = ['development', 'test', 'production'];
 const DEFAULT_PORT = 3000;
 const DEFAULT_DB_PORT = 5432;
+const DEFAULT_AUTH_SESSION_TTL_MINUTES = 720;
+const MAX_AUTH_SESSION_TTL_MINUTES = 43_200;
 
 /**
  * Reads a required non-empty string from the environment source.
@@ -219,6 +222,13 @@ export function parseEnv(source: NodeJS.ProcessEnv = process.env): Env {
     port: parseInteger(source.PORT, 'PORT', DEFAULT_PORT, 1, 65535),
     database: parseDatabaseConfig(source),
     corsOrigins: parseCorsOrigins(source),
+    authSessionTtlMinutes: parseInteger(
+      source.AUTH_SESSION_TTL_MINUTES,
+      'AUTH_SESSION_TTL_MINUTES',
+      DEFAULT_AUTH_SESSION_TTL_MINUTES,
+      1,
+      MAX_AUTH_SESSION_TTL_MINUTES,
+    ),
   };
 }
 
