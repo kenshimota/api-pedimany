@@ -1,4 +1,6 @@
 import type { ModelStatic, Sequelize } from 'sequelize';
+import { AppointmentStatus, defineAppointmentStatusModel } from './appointment-status.model';
+import { Appointment, defineAppointmentModel } from './appointment.model';
 import { Client, defineClientModel } from './client.model';
 import { Service, defineServiceModel } from './service.model';
 import { ServiceCategory, defineServiceCategoryModel } from './service-category.model';
@@ -9,6 +11,8 @@ export interface DatabaseModels {
   UserClient: ModelStatic<UserClient>;
   ServiceCategory: ModelStatic<ServiceCategory>;
   Service: ModelStatic<Service>;
+  AppointmentStatus: ModelStatic<AppointmentStatus>;
+  Appointment: ModelStatic<Appointment>;
 }
 
 /**
@@ -22,6 +26,8 @@ export function defineModels(sequelize: Sequelize): DatabaseModels {
   const UserClientModel = defineUserClientModel(sequelize);
   const ServiceCategoryModel = defineServiceCategoryModel(sequelize);
   const ServiceModel = defineServiceModel(sequelize);
+  const AppointmentStatusModel = defineAppointmentStatusModel(sequelize);
+  const AppointmentModel = defineAppointmentModel(sequelize);
 
   ClientModel.hasMany(UserClientModel, {
     foreignKey: 'clientId',
@@ -41,10 +47,29 @@ export function defineModels(sequelize: Sequelize): DatabaseModels {
     as: 'category',
   });
 
+  AppointmentStatusModel.hasMany(AppointmentModel, {
+    foreignKey: 'statusId',
+    as: 'appointments',
+  });
+  AppointmentModel.belongsTo(AppointmentStatusModel, {
+    foreignKey: 'statusId',
+    as: 'status',
+  });
+  AppointmentModel.belongsTo(ClientModel, {
+    foreignKey: 'clientId',
+    as: 'client',
+  });
+  AppointmentModel.belongsTo(ServiceModel, {
+    foreignKey: 'serviceId',
+    as: 'service',
+  });
+
   return {
     Client: ClientModel,
     UserClient: UserClientModel,
     ServiceCategory: ServiceCategoryModel,
     Service: ServiceModel,
+    AppointmentStatus: AppointmentStatusModel,
+    Appointment: AppointmentModel,
   };
 }
