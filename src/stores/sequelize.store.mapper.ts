@@ -23,7 +23,7 @@ export interface StoreWithVerificationStatus extends Store {
  * @param name - Status name read from the catalog table.
  * @returns Known verification status name.
  */
-export function parseVerificationStatusName(name: string): StoreVerificationStatusName {
+export function expectVerificationStatusName(name: string): StoreVerificationStatusName {
   if (name === STORE_VERIFICATION_VERIFIED || name === STORE_VERIFICATION_UNVERIFIED) {
     return name;
   }
@@ -83,7 +83,7 @@ export function toStoreRecord(instance: StoreWithVerificationStatus): StoreRecor
     address: instance.address,
     phone: instance.phone,
     active: instance.active,
-    verificationStatus: parseVerificationStatusName(instance.verificationStatus.name),
+    verificationStatus: expectVerificationStatusName(instance.verificationStatus.name),
     verifiedAt: instance.verifiedAt,
     verifiedByUserId: instance.verifiedByUserId,
     verificationNotes: instance.verificationNotes,
@@ -111,4 +111,26 @@ export async function loadStoreRecordById(
   });
 
   return store ? toStoreRecord(store as StoreWithVerificationStatus) : null;
+}
+
+/**
+ * Reloads a store by primary key or throws when it is unexpectedly absent.
+ *
+ * @param models - Store model set.
+ * @param id - Store identifier.
+ * @param transaction - Optional active transaction.
+ * @returns Persisted store record.
+ */
+export async function requireStoreRecordById(
+  models: StoreModelSet,
+  id: number,
+  transaction?: Transaction,
+): Promise<StoreRecord> {
+  const record = await loadStoreRecordById(models, id, transaction);
+
+  if (!record) {
+    throw new Error('Store record could not be reloaded');
+  }
+
+  return record;
 }

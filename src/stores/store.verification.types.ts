@@ -21,20 +21,3 @@ export interface ApplyStoreVerificationResult {
   store: StoreRecord;
   changed: boolean;
 }
-
-export interface SuperAdminStoreDetail extends StoreRecord {
-  verificationEvents: StoreVerificationEventRecord[];
-}
-
-export interface SuperAdminStoreListInput {
-  search?: string;
-  active?: boolean;
-  verificationStatus?: StoreVerificationStatusName;
-  page: number;
-  pageSize: number;
-}
-
-export interface SuperAdminVerificationInput {
-  verificationStatus: StoreVerificationStatusName;
-  notes: string | null;
-}

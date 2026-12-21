@@ -3,8 +3,8 @@ import type { Store } from '../models/store.model';
 import type { StoreVerificationEvent } from '../models/store-verification-event.model';
 import type { StoreVerificationStatus } from '../models/store-verification-status.model';
 import {
-  loadStoreRecordById,
-  parseVerificationStatusName,
+  expectVerificationStatusName,
+  requireStoreRecordById,
   requireVerificationStatus,
   type StoreModelSet,
 } from './sequelize.store.mapper';
@@ -17,8 +17,6 @@ import type { StoreVerificationRepository } from './store.verification.repositor
 import { STORE_VERIFICATION_VERIFIED } from './store.types';
 
 export interface SequelizeStoreVerificationModels extends StoreModelSet {
-  Store: ModelStatic<Store>;
-  StoreVerificationStatus: ModelStatic<StoreVerificationStatus>;
   StoreVerificationEvent: ModelStatic<StoreVerificationEvent>;
 }
 
@@ -56,7 +54,7 @@ function toEventRecord(event: EventWithStatus): StoreVerificationEventRecord {
   return {
     id: event.id,
     storeId: event.storeId,
-    verificationStatus: parseVerificationStatusName(event.verificationStatus.name),
+    verificationStatus: expectVerificationStatusName(event.verificationStatus.name),
     changedByUserId: event.changedByUserId,
     notes: event.notes,
     createdAt: event.createdAt,
@@ -82,15 +80,10 @@ async function applyLockedTransition(
   const current = await models.StoreVerificationStatus.findByPk(store.verificationStatusId, {
     transaction,
   });
-  const currentName = current ? parseVerificationStatusName(current.name) : null;
+  const currentName = current ? expectVerificationStatusName(current.name) : null;
 
   if (currentName === data.verificationStatus) {
-    const record = await loadStoreRecordById(models, store.id, transaction);
-
-    if (!record) {
-      throw new Error('Store disappeared during verification transition');
-    }
-
+    const record = await requireStoreRecordById(models, store.id, transaction);
     return { store: record, changed: false };
   }
 
@@ -117,12 +110,7 @@ async function applyLockedTransition(
     { transaction },
   );
 
-  const record = await loadStoreRecordById(models, store.id, transaction);
-
-  if (!record) {
-    throw new Error('Updated store could not be reloaded');
-  }
-
+  const record = await requireStoreRecordById(models, store.id, transaction);
   return { store: record, changed: true };
 }
 

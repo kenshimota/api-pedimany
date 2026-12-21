@@ -16,7 +16,7 @@ import {
 import type {
   SuperAdminStoreListInput,
   SuperAdminVerificationInput,
-} from '../stores/store.verification.types';
+} from './super-admin.stores.types';
 
 const LIST_QUERY_KEYS = new Set([
   'search',
@@ -38,7 +38,7 @@ const MAX_NOTES_LENGTH = 2000;
  * @param fieldName - Field name used in error messages.
  * @returns Validated verification status name.
  */
-export function parseVerificationStatusName(
+export function parseVerificationStatus(
   value: unknown,
   fieldName = 'verificationStatus',
 ): StoreVerificationStatusName {
@@ -73,7 +73,7 @@ export function parseSuperAdminStoreListQuery(query: unknown): SuperAdminStoreLi
     search: searchField.present ? parseOptionalSearchQuery(searchField.value) : undefined,
     active: parseOptionalBooleanQuery(source.active, 'active'),
     verificationStatus: verificationField.present
-      ? parseVerificationStatusName(verificationField.value, 'verificationStatus')
+      ? parseVerificationStatus(verificationField.value, 'verificationStatus')
       : undefined,
     page,
     pageSize,
@@ -100,7 +100,7 @@ export function parseVerificationUpdateInput(payload: unknown): SuperAdminVerifi
   }
 
   return {
-    verificationStatus: parseVerificationStatusName(statusField.value, 'verificationStatus'),
+    verificationStatus: parseVerificationStatus(statusField.value, 'verificationStatus'),
     notes: normalizeOptionalText(source.notes, 'notes', MAX_NOTES_LENGTH),
   };
 }

@@ -5,9 +5,9 @@ import type { StoreRepository } from '../stores/store.repository';
 import { createStoreNotFoundError } from '../stores/store.support';
 import type { StoreRecord } from '../stores/store.types';
 import type { StoreVerificationRepository } from '../stores/store.verification.repository';
-import type { SuperAdminStoreDetail } from '../stores/store.verification.types';
 import { parseStoreId } from '../stores/store.validation';
 import { assertSuperAdminAccess } from './super-admin.stores.policy';
+import type { SuperAdminStoreDetail } from './super-admin.stores.types';
 import {
   parseSuperAdminStoreListQuery,
   parseVerificationUpdateInput,

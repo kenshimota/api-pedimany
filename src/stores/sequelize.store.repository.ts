@@ -1,11 +1,10 @@
-import { Op, type ModelStatic, type WhereOptions } from 'sequelize';
-import type { Store } from '../models/store.model';
-import type { StoreVerificationStatus } from '../models/store-verification-status.model';
+import { Op, type WhereOptions } from 'sequelize';
 import { combineWhereConditions, escapeLikePattern } from '../catalog/sequelize.catalog.filters';
 import type { StoreRepository } from './store.repository';
 import {
   buildStoreVerificationInclude,
   loadStoreRecordById,
+  requireStoreRecordById,
   requireVerificationStatus,
   toStoreRecord,
   type StoreModelSet,
@@ -19,11 +18,6 @@ import {
   type StoreRecord,
   type UpdateStoreData,
 } from './store.types';
-
-export interface SequelizeStoreRepositoryModels extends StoreModelSet {
-  Store: ModelStatic<Store>;
-  StoreVerificationStatus: ModelStatic<StoreVerificationStatus>;
-}
 
 /**
  * Builds the Sequelize where clause for store list filters.
@@ -66,7 +60,7 @@ export class SequelizeStoreRepository implements StoreRepository {
    *
    * @param models - Store and verification status models.
    */
-  public constructor(private readonly models: SequelizeStoreRepositoryModels) {}
+  public constructor(private readonly models: StoreModelSet) {}
 
   /**
    * Persists a new store record as unverified at the application and DB level.
@@ -83,13 +77,7 @@ export class SequelizeStoreRepository implements StoreRepository {
       verifiedByUserId: null,
       verificationNotes: null,
     });
-    const record = await loadStoreRecordById(this.models, created.id);
-
-    if (!record) {
-      throw new Error('Created store could not be reloaded');
-    }
-
-    return record;
+    return requireStoreRecordById(this.models, created.id);
   }
 
   /**
