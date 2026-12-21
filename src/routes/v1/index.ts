@@ -8,6 +8,18 @@ import {
   type AppointmentsRouterDependencies,
 } from '../../appointments/appointment.routes';
 import {
+  createPaymentMethodsRouter,
+  type PaymentMethodsRouterDependencies,
+} from '../../billing/payment-method.routes';
+import {
+  createPaymentStatusesRouter,
+  type PaymentStatusesRouterDependencies,
+} from '../../billing/payment-status.routes';
+import {
+  createRenderedServicesRouter,
+  type RenderedServicesRouterDependencies,
+} from '../../billing/rendered-service.routes';
+import {
   createServiceCategoriesRouter,
   type ServiceCategoriesRouterDependencies,
 } from '../../catalog/category.routes';
@@ -27,6 +39,9 @@ import { type DatabaseHealthCheck, createHealthRouter } from './health.routes';
  * @param services - Optional services router dependencies.
  * @param appointments - Optional appointments router dependencies.
  * @param appointmentStatuses - Optional appointment status router dependencies.
+ * @param renderedServices - Optional rendered services router dependencies.
+ * @param paymentStatuses - Optional payment status catalog router dependencies.
+ * @param paymentMethods - Optional payment method catalog router dependencies.
  * @returns Express router mounted under /api/v1.
  */
 export function createV1Router(
@@ -36,6 +51,9 @@ export function createV1Router(
   services?: ServicesRouterDependencies,
   appointments?: AppointmentsRouterDependencies,
   appointmentStatuses?: AppointmentStatusesRouterDependencies,
+  renderedServices?: RenderedServicesRouterDependencies,
+  paymentStatuses?: PaymentStatusesRouterDependencies,
+  paymentMethods?: PaymentMethodsRouterDependencies,
 ): Router {
   const router = Router();
 
@@ -59,6 +77,18 @@ export function createV1Router(
 
   if (appointmentStatuses) {
     router.use('/appointment-statuses', createAppointmentStatusesRouter(appointmentStatuses));
+  }
+
+  if (renderedServices) {
+    router.use('/rendered-services', createRenderedServicesRouter(renderedServices));
+  }
+
+  if (paymentStatuses) {
+    router.use('/payment-statuses', createPaymentStatusesRouter(paymentStatuses));
+  }
+
+  if (paymentMethods) {
+    router.use('/payment-methods', createPaymentMethodsRouter(paymentMethods));
   }
 
   return router;

@@ -5,6 +5,9 @@ import { FailClosedManicuristDirectory } from './appointments/manicurist.directo
 import { SequelizeAppointmentStatusRepository } from './appointments/sequelize.appointment-status.repository';
 import { SequelizeAppointmentRepository } from './appointments/sequelize.appointment.repository';
 import { denyUnauthenticated } from './auth/actor';
+import { SequelizePaymentMethodRepository } from './billing/sequelize.payment-method.repository';
+import { SequelizePaymentStatusRepository } from './billing/sequelize.payment-status.repository';
+import { SequelizeRenderedServiceRepository } from './billing/sequelize.rendered-service.repository';
 import { SequelizeServiceCategoryRepository } from './catalog/sequelize.category.repository';
 import { SequelizeServiceRepository } from './catalog/sequelize.service.repository';
 import { SequelizeClientRepository } from './clients/sequelize.client.repository';
@@ -68,6 +71,9 @@ async function startServer(): Promise<void> {
   const serviceRepository = new SequelizeServiceRepository(models);
   const appointmentStatusRepository = new SequelizeAppointmentStatusRepository(models);
   const appointmentRepository = new SequelizeAppointmentRepository(models);
+  const paymentStatusRepository = new SequelizePaymentStatusRepository(models);
+  const paymentMethodRepository = new SequelizePaymentMethodRepository(models);
+  const renderedServiceRepository = new SequelizeRenderedServiceRepository(models);
   const manicuristDirectory = new FailClosedManicuristDirectory();
   const app = createApp({
     env,
@@ -96,6 +102,23 @@ async function startServer(): Promise<void> {
     },
     appointmentStatuses: {
       repository: appointmentStatusRepository,
+      authenticate: denyUnauthenticated,
+    },
+    renderedServices: {
+      repository: renderedServiceRepository,
+      statusRepository: paymentStatusRepository,
+      methodRepository: paymentMethodRepository,
+      clientRepository,
+      serviceRepository,
+      appointmentRepository,
+      authenticate: denyUnauthenticated,
+    },
+    paymentStatuses: {
+      repository: paymentStatusRepository,
+      authenticate: denyUnauthenticated,
+    },
+    paymentMethods: {
+      repository: paymentMethodRepository,
       authenticate: denyUnauthenticated,
     },
   });
