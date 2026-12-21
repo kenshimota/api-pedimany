@@ -1,25 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import request from 'supertest';
-import { createAuthTestApp, createAuthWorld } from './helpers/authWorld';
-
-/**
- * Logs in a user and returns the bearer authorization header object.
- *
- * @param app - Express app under test.
- * @param email - User email.
- * @param password - Plain-text password.
- * @returns Authorization header map.
- */
-async function authHeader(
-  app: ReturnType<typeof createAuthTestApp>,
-  email: string,
-  password: string,
-): Promise<{ Authorization: string }> {
-  const response = await request(app).post('/api/v1/auth/login').send({ email, password });
-  assert.equal(response.status, 200);
-  return { Authorization: `Bearer ${response.body.data.token}` };
-}
+import { authHeader, createAuthTestApp, createAuthWorld } from './helpers/authWorld';
 
 test('admin password reset revokes target sessions', async () => {
   const world = await createAuthWorld();

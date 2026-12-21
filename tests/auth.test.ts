@@ -1,25 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import request from 'supertest';
-import { createAuthTestApp, createAuthWorld } from './helpers/authWorld';
-
-/**
- * Logs in a seeded user and returns the bearer token.
- *
- * @param app - Express app under test.
- * @param email - User email.
- * @param password - Plain-text password.
- * @returns Raw bearer token.
- */
-async function loginToken(
-  app: ReturnType<typeof createAuthTestApp>,
-  email: string,
-  password: string,
-) {
-  const response = await request(app).post('/api/v1/auth/login').send({ email, password });
-  assert.equal(response.status, 200);
-  return response.body.data.token as string;
-}
+import { createAuthTestApp, createAuthWorld, loginToken } from './helpers/authWorld';
 
 /**
  * Asserts that a JSON response never exposes password hash fields.

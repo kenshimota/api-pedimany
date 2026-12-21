@@ -1,5 +1,6 @@
 import { Op, ForeignKeyConstraintError, UniqueConstraintError } from 'sequelize';
 import type { ModelStatic } from 'sequelize';
+import { ROLE_ADMIN } from '../auth/actor';
 import type { Client } from '../models/client.model';
 import type { Role } from '../models/role.model';
 import type { UserClient } from '../models/user-client.model';
@@ -247,7 +248,7 @@ export class SequelizeUserRepository implements UserRepository {
    * @returns Number of active admin users.
    */
   public async countActiveAdmins(): Promise<number> {
-    const role = await this.models.Role.findOne({ where: { name: 'admin' } });
+    const role = await this.models.Role.findOne({ where: { name: ROLE_ADMIN } });
 
     if (!role) {
       return 0;

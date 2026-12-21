@@ -1,4 +1,5 @@
 import { Op, type ModelStatic, type WhereOptions } from 'sequelize';
+import { ROLE_SUPER_ADMIN } from '../auth/actor';
 import { escapeLikePattern } from '../catalog/sequelize.catalog.filters';
 import type { Role } from '../models/role.model';
 import type { UserRole } from '../models/user-role.model';
@@ -72,7 +73,7 @@ export async function buildUserListWhere(
     conditions.push({ id: { [Op.in]: ids } });
   }
   if (query.excludeSuperAdmin) {
-    const hiddenIds = await findUserIdsByRole(models, 'super_admin');
+    const hiddenIds = await findUserIdsByRole(models, ROLE_SUPER_ADMIN);
 
     if (hiddenIds.length > 0) {
       conditions.push({ id: { [Op.notIn]: hiddenIds } });

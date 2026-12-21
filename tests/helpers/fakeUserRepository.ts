@@ -1,3 +1,4 @@
+import { ROLE_ADMIN, ROLE_SUPER_ADMIN } from '../../src/auth/actor';
 import { DuplicateUserEmailError, type UserRepository } from '../../src/users/user.repository';
 import type {
   CreateUserData,
@@ -135,7 +136,7 @@ export class InMemoryUserRepository implements UserRepository {
       .filter((record) => query.active === undefined || record.active === query.active)
       .filter((record) => query.storeId === undefined || record.storeId === query.storeId)
       .filter((record) => !query.role || record.roles.includes(query.role))
-      .filter((record) => !query.excludeSuperAdmin || !record.roles.includes('super_admin'))
+      .filter((record) => !query.excludeSuperAdmin || !record.roles.includes(ROLE_SUPER_ADMIN))
       .filter((record) => {
         if (!search) {
           return true;
@@ -241,7 +242,7 @@ export class InMemoryUserRepository implements UserRepository {
    */
   public async countActiveAdmins(): Promise<number> {
     return [...this.records.values()].filter(
-      (record) => record.active && record.roles.includes('admin'),
+      (record) => record.active && record.roles.includes(ROLE_ADMIN),
     ).length;
   }
 

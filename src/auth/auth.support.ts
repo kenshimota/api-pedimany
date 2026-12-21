@@ -1,3 +1,4 @@
+import { toUserClientLinks } from '../users/user.support';
 import type { LinkedClientRecord, UserRecord } from '../users/user.types';
 import type { AuthProfile } from './auth.types';
 
@@ -20,10 +21,6 @@ export function toAuthProfile(user: UserRecord, links: readonly LinkedClientReco
     roles: [...user.roles],
     storeId: user.storeId,
     store_id: user.storeId,
-    userClients: links.map((link) => ({
-      id: link.id,
-      clientId: link.clientId,
-      storeId: link.storeId,
-    })),
+    userClients: toUserClientLinks(links),
   };
 }

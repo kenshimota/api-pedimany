@@ -1,4 +1,6 @@
+import assert from 'node:assert/strict';
 import type { Express } from 'express';
+import request from 'supertest';
 import { createApp } from '../../src/app';
 import { createAuthenticateMiddleware } from '../../src/auth/authenticate.middleware';
 import { hashPassword } from '../../src/auth/password';
@@ -44,6 +46,37 @@ export interface AuthTestAppOptions {
  */
 export async function hashTestPassword(password: string): Promise<string> {
   return hashPassword(password, TEST_BCRYPT_ROUNDS);
+}
+
+/**
+ * Logs in a user and returns the raw bearer token.
+ *
+ * @param app - Express app under test.
+ * @param email - User email.
+ * @param password - Plain-text password.
+ * @returns Raw bearer token.
+ */
+export async function loginToken(app: Express, email: string, password: string): Promise<string> {
+  const response = await request(app).post('/api/v1/auth/login').send({ email, password });
+  assert.equal(response.status, 200);
+  return response.body.data.token as string;
+}
+
+/**
+ * Logs in a user and returns the bearer authorization header object.
+ *
+ * @param app - Express app under test.
+ * @param email - User email.
+ * @param password - Plain-text password.
+ * @returns Authorization header map.
+ */
+export async function authHeader(
+  app: Express,
+  email: string,
+  password: string,
+): Promise<{ Authorization: string }> {
+  const token = await loginToken(app, email, password);
+  return { Authorization: `Bearer ${token}` };
 }
 
 /**

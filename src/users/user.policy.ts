@@ -12,12 +12,13 @@ import type { UserRecord } from './user.types';
 const ASSIGNABLE_ROLES = [ROLE_ADMIN, ROLE_MANICURIST, ROLE_CLIENT] as const;
 
 /**
- * Builds a generic forbidden error.
+ * Builds a forbidden error with a custom safe message.
  *
+ * @param message - Message returned to the client.
  * @returns HTTP 403 forbidden error.
  */
-function forbiddenError(): HttpError {
-  return new HttpError(403, 'FORBIDDEN', 'Forbidden');
+function forbiddenError(message = 'Forbidden'): HttpError {
+  return new HttpError(403, 'FORBIDDEN', message);
 }
 
 /**
@@ -52,7 +53,7 @@ export function assertUserAdminAccess(actor: AuthenticatedActor): void {
 export function assertAssignableRoles(roles: readonly string[]): void {
   for (const role of roles) {
     if (role === ROLE_SUPER_ADMIN) {
-      throw new HttpError(403, 'FORBIDDEN', 'super_admin role cannot be assigned');
+      throw forbiddenError('super_admin role cannot be assigned');
     }
     if (!ASSIGNABLE_ROLES.includes(role as (typeof ASSIGNABLE_ROLES)[number])) {
       throw validationError('roles contains an unknown role');
@@ -119,7 +120,7 @@ export function assertNoSelfRoleChange(
   roles: readonly string[] | undefined,
 ): void {
   if (roles !== undefined && actor.id === targetId) {
-    throw new HttpError(403, 'FORBIDDEN', 'Admins cannot modify their own roles');
+    throw forbiddenError('Admins cannot modify their own roles');
   }
 }
 
@@ -145,7 +146,7 @@ export function isSuperAdminTarget(target: UserRecord): boolean {
  */
 function assertDeactivationScope(actor: AuthenticatedActor, target: UserRecord): void {
   if (actor.id === target.id) {
-    throw new HttpError(403, 'FORBIDDEN', 'Cannot deactivate own account');
+    throw forbiddenError('Cannot deactivate own account');
   }
 
   if (actor.storeId === null) {
