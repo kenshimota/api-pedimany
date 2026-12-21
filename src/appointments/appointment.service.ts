@@ -9,6 +9,7 @@ import {
 import type { ServiceRepository } from '../catalog/service.repository';
 import type { ClientRepository } from '../clients/client.repository';
 import { HttpError } from '../errors/httpError';
+import type { StoreRepository } from '../stores/store.repository';
 import type { ManicuristDirectory } from './manicurist.directory';
 import {
   assertAppointmentAccess,
@@ -21,6 +22,7 @@ import {
 import { parseAppointmentListQuery } from './appointment.list-query';
 import {
   assertManicuristInStore,
+  assertStoreIsActive,
   loadClientForStore,
   loadServiceForStore,
 } from './appointment.references';
@@ -54,6 +56,7 @@ export interface AppointmentServiceDependencies {
   statusRepository: AppointmentStatusRepository;
   clientRepository: ClientRepository;
   serviceRepository: ServiceRepository;
+  storeRepository: StoreRepository;
   manicuristDirectory: ManicuristDirectory;
   clock: Clock;
 }
@@ -84,6 +87,7 @@ export class AppointmentService {
     assertAppointmentAccess(actor);
     const input = parseCreateAppointmentInput(payload);
     const storeId = resolveAppointmentCreateStoreId(actor, input.storeId);
+    await assertStoreIsActive(this.dependencies.storeRepository, storeId);
     const mode = resolveAppointmentCreateMode(actor, storeId);
 
     if (mode === 'client') {

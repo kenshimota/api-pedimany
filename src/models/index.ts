@@ -8,9 +8,11 @@ import { Payment, definePaymentModel } from './payment.model';
 import { RenderedService, defineRenderedServiceModel } from './rendered-service.model';
 import { Service, defineServiceModel } from './service.model';
 import { ServiceCategory, defineServiceCategoryModel } from './service-category.model';
+import { Store, defineStoreModel } from './store.model';
 import { UserClient, defineUserClientModel } from './user-client.model';
 
 export interface DatabaseModels {
+  Store: ModelStatic<Store>;
   Client: ModelStatic<Client>;
   UserClient: ModelStatic<UserClient>;
   ServiceCategory: ModelStatic<ServiceCategory>;
@@ -30,6 +32,7 @@ export interface DatabaseModels {
  * @returns Map of initialized models.
  */
 export function defineModels(sequelize: Sequelize): DatabaseModels {
+  const StoreModel = defineStoreModel(sequelize);
   const ClientModel = defineClientModel(sequelize);
   const UserClientModel = defineUserClientModel(sequelize);
   const ServiceCategoryModel = defineServiceCategoryModel(sequelize);
@@ -115,6 +118,7 @@ export function defineModels(sequelize: Sequelize): DatabaseModels {
   });
 
   return {
+    Store: StoreModel,
     Client: ClientModel,
     UserClient: UserClientModel,
     ServiceCategory: ServiceCategoryModel,

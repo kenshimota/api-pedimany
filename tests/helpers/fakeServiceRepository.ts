@@ -141,6 +141,19 @@ export class InMemoryServiceRepository implements ServiceRepository {
   }
 
   /**
+   * Lists all active services belonging to a store.
+   *
+   * @param storeId - Store identifier.
+   * @returns Active services ordered by name and identifier.
+   */
+  public async findActiveByStore(storeId: number): Promise<ServiceRecord[]> {
+    return [...this.records.values()]
+      .filter((record) => record.storeId === storeId && record.active)
+      .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id)
+      .map((record) => ({ ...record }));
+  }
+
+  /**
    * Updates a service after checking references and name uniqueness.
    *
    * @param id - Service identifier.

@@ -3,6 +3,7 @@ import type { ClientRecord } from '../clients/client.types';
 import { HttpError } from '../errors/httpError';
 import type { ServiceRepository } from '../catalog/service.repository';
 import type { ServiceRecord } from '../catalog/service.types';
+import type { StoreRepository } from '../stores/store.repository';
 import type { ManicuristDirectory } from './manicurist.directory';
 
 /**
@@ -36,6 +37,26 @@ function invalidManicuristError(): HttpError {
     'INVALID_MANICURIST',
     'manicuristId must be an active manicurist of storeId',
   );
+}
+
+/**
+ * Ensures a store exists and is active before scheduling a new appointment.
+ *
+ * Inactive stores are not offered for new appointments.
+ *
+ * @param repository - Store repository.
+ * @param storeId - Appointment store identifier.
+ * @throws HttpError 400 when the store does not exist or is inactive.
+ */
+export async function assertStoreIsActive(
+  repository: StoreRepository,
+  storeId: number,
+): Promise<void> {
+  const store = await repository.findById(storeId);
+
+  if (!store || !store.active) {
+    throw new HttpError(400, 'INVALID_STORE', 'storeId does not exist or is not active');
+  }
 }
 
 /**

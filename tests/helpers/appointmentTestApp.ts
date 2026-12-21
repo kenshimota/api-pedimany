@@ -7,6 +7,7 @@ import type { ManicuristDirectory } from '../../src/appointments/manicurist.dire
 import type { AuthenticateMiddleware, AuthenticatedActor } from '../../src/auth/actor';
 import type { ServiceRepository } from '../../src/catalog/service.repository';
 import type { ClientRepository } from '../../src/clients/client.repository';
+import type { StoreRepository } from '../../src/stores/store.repository';
 import { buildActor, createClientTestEnv } from './clientTestApp';
 
 export interface AppointmentTestAppDependencies {
@@ -14,6 +15,7 @@ export interface AppointmentTestAppDependencies {
   statusRepository: AppointmentStatusRepository;
   clientRepository: ClientRepository;
   serviceRepository: ServiceRepository;
+  storeRepository: StoreRepository;
   manicuristDirectory: ManicuristDirectory;
   clock?: Clock;
   actor?: AuthenticatedActor | null;
@@ -48,6 +50,7 @@ export function createAppointmentTestApp(dependencies: AppointmentTestAppDepende
     statusRepository: dependencies.statusRepository,
     clientRepository: dependencies.clientRepository,
     serviceRepository: dependencies.serviceRepository,
+    storeRepository: dependencies.storeRepository,
     manicuristDirectory: dependencies.manicuristDirectory,
     clock: dependencies.clock,
     ...(authenticate ? { authenticate } : {}),

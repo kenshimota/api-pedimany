@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { denyUnauthenticated, requireActor, type AuthenticateMiddleware } from '../auth/actor';
 import type { ServiceRepository } from '../catalog/service.repository';
 import type { ClientRepository } from '../clients/client.repository';
+import type { StoreRepository } from '../stores/store.repository';
 import { AppointmentLifecycleService } from './appointment.lifecycle.service';
 import { AppointmentService } from './appointment.service';
 import type { AppointmentRepository } from './appointment.repository';
@@ -15,6 +16,7 @@ export interface AppointmentsRouterDependencies {
   statusRepository: AppointmentStatusRepository;
   clientRepository: ClientRepository;
   serviceRepository: ServiceRepository;
+  storeRepository: StoreRepository;
   manicuristDirectory: ManicuristDirectory;
   clock?: Clock;
   authenticate?: AuthenticateMiddleware;
@@ -36,6 +38,7 @@ export function createAppointmentsRouter(dependencies: AppointmentsRouterDepende
     statusRepository: dependencies.statusRepository,
     clientRepository: dependencies.clientRepository,
     serviceRepository: dependencies.serviceRepository,
+    storeRepository: dependencies.storeRepository,
     manicuristDirectory: dependencies.manicuristDirectory,
     clock,
   });
