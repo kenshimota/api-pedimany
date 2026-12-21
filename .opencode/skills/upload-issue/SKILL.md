@@ -5,7 +5,7 @@ description: Publish a local docs/issues draft to GitHub as an issue using gh, e
 
 # Upload Issue
 
-Publica con `gh` un borrador local de `docs/issues/` en el repositorio de GitHub.
+Publica con `gh` un borrador local de `docs/issues/` en el repositorio de GitHub para que el usuario pueda leerlo. Cada issue redactado debe subirse sin esperar una confirmación adicional para publicarlo.
 
 ## Pasos
 
@@ -28,4 +28,4 @@ gh issue create --title "<título>" --body-file <archivo-temporal-o-cuerpo> --la
 ```
 
 6. Añade al borrador local el número y URL del issue creado.
-7. Informa al usuario del issue y recuérdale que debe leerlo y aprobar su inicio antes de pasar a `doing`.
+7. Informa al usuario del issue y recuérdale que debe leerlo y confirmar explícitamente que autoriza comenzar; no delegues el issue al flujo de desarrollo ni cambies su label `to-do` hasta esa confirmación.

@@ -38,5 +38,5 @@ area: api
 
 3. Usa kebab-case único para `<slug-corto>`.
 4. Valida que el issue incluya criterios de aceptación verificables y el impacto explícito en el API.
-5. No ejecutes `gh` en esta skill; para publicar usa la skill `upload-issue`.
-6. Informa al usuario de la ruta del borrador y que el issue no puede implementarse hasta que lo lea y apruebe su inicio.
+5. No ejecutes `gh` en esta skill; una vez listo el borrador, usa la skill `upload-issue` para publicarlo en GitHub y que el usuario pueda leerlo.
+6. Informa al usuario de la ruta del borrador y de que el issue no puede delegarse al flujo de desarrollo ni implementarse hasta que lo lea y confirme explícitamente que autoriza comenzar.
