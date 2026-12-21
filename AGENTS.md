@@ -24,6 +24,7 @@
 ## Domain
 
 - Webapp for manicure appointments: schedule appointments, track clients, and track whether a rendered service has been fully paid.
+- Multi-store business: each manicurist belongs to one store, one store has many manicurists, and a client user can be a client of multiple stores. Do not link a user directly to a single client with `users.client_id`; use `stores` and `user_clients` membership tables, with `store_id` scoping on operational entities.
 - A service that was issued but not fully paid blocks starting an issue until the user confirms it is OK to start.
 - The user must read the issues to be implemented before work begins.
 
@@ -34,8 +35,8 @@
 
 ## Issue and development flow
 
-- Create issues in status `to-do`; keep local drafts in `docs/issues/` as API change history.
-- Do not start an issue until the user has read and approved it. `developer` then moves it to `doing`.
+- Create issues in status `to-do`; keep local drafts in `docs/issues/` as API change history and publish them to GitHub with `gh` so the user can read them.
+- Do not delegate an issue to the development flow (do not invoke `developer`, `refactor`, or `security-auditor`, change labels, create branches, or open PRs) until the user confirms they read the issue and explicitly authorize starting. `developer` then moves it to `doing`.
 - After `developer`, `refactor` cleans up; then `security-auditor` gives approval or rejection.
 - After security approval, open a PR targeting the protected `dev` branch, leave the PR unapproved, and move the issue to `reviewer`.
 - Only the user can approve changes and move the issue to `completed`.

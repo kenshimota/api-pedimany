@@ -16,9 +16,9 @@ Flujo obligatorio para cualquier issue del API de manicura.
 
 ## Secuencia
 
-1. `product-manager` crea el issue en `to-do` con `docs/issues/` como histórico local y lo publica con `upload-issue`.
-2. Nadie implementa hasta que el usuario lea el issue y confirme explícitamente que se puede comenzar. Si un servicio fue emitido pero no cobrado por completo, el issue queda bloqueado hasta que el usuario exponga que está bien comenzar.
-3. `developer` toma el issue aprobado, lo mueve a `doing`, crea una rama desde `dev` e implementa siguiendo `AGENTS.md`.
+1. `product-manager` crea el issue en `to-do` con `docs/issues/` como histórico local y lo publica en GitHub con `upload-issue` para que el usuario pueda leerlo.
+2. Está prohibido delegar el issue al flujo de desarrollo hasta que el usuario confirme explícitamente que ya lo leyó y autoriza comenzar. Antes de esa confirmación no se invoca a `developer`, `refactor` ni `security-auditor`, no se cambia el label `to-do`, no se crea rama ni PR.
+3. Solo después de la confirmación del usuario, `developer` toma el issue aprobado, lo mueve a `doing`, crea una rama desde `dev` e implementa siguiendo `AGENTS.md`. Si un servicio fue emitido pero no cobrado por completo, el issue queda bloqueado hasta que el usuario exponga que está bien comenzar.
 4. `refactor` toma los cambios después de `developer`, limpia y divide responsabilidades sin cambiar comportamiento.
 5. `security-auditor` audita después de `refactor` y entrega aprobación o rechazo explícito. Si rechaza, se corrige y se re-audita.
 6. Solo con aprobación del auditor: abre un PR con base en `dev`, sin aprobar y sin mergear, y mueve el issue a `reviewer`.
