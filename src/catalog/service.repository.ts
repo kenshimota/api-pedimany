@@ -71,6 +71,14 @@ export interface ServiceRepository {
   findMany(query: ServiceListQuery): Promise<ServiceListRepositoryResult>;
 
   /**
+   * Lists all active services belonging to a store.
+   *
+   * @param storeId - Store identifier.
+   * @returns Active services ordered by name and identifier.
+   */
+  findActiveByStore(storeId: number): Promise<ServiceRecord[]>;
+
+  /**
    * Updates an existing service.
    *
    * @param id - Service identifier.

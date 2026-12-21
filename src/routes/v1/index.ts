@@ -28,6 +28,7 @@ import {
   type ServicesRouterDependencies,
 } from '../../catalog/service.routes';
 import { createClientsRouter, type ClientsRouterDependencies } from '../../clients/client.routes';
+import { createStoresRouter, type StoresRouterDependencies } from '../../stores/store.routes';
 import { type DatabaseHealthCheck, createHealthRouter } from './health.routes';
 
 /**
@@ -42,6 +43,7 @@ import { type DatabaseHealthCheck, createHealthRouter } from './health.routes';
  * @param renderedServices - Optional rendered services router dependencies.
  * @param paymentStatuses - Optional payment status catalog router dependencies.
  * @param paymentMethods - Optional payment method catalog router dependencies.
+ * @param stores - Optional stores router dependencies.
  * @returns Express router mounted under /api/v1.
  */
 export function createV1Router(
@@ -54,6 +56,7 @@ export function createV1Router(
   renderedServices?: RenderedServicesRouterDependencies,
   paymentStatuses?: PaymentStatusesRouterDependencies,
   paymentMethods?: PaymentMethodsRouterDependencies,
+  stores?: StoresRouterDependencies,
 ): Router {
   const router = Router();
 
@@ -89,6 +92,10 @@ export function createV1Router(
 
   if (paymentMethods) {
     router.use('/payment-methods', createPaymentMethodsRouter(paymentMethods));
+  }
+
+  if (stores) {
+    router.use('/stores', createStoresRouter(stores));
   }
 
   return router;

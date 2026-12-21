@@ -150,6 +150,24 @@ export class SequelizeServiceRepository implements ServiceRepository {
   }
 
   /**
+   * Lists all active services belonging to a store.
+   *
+   * @param storeId - Store identifier.
+   * @returns Active services ordered by name and identifier.
+   */
+  public async findActiveByStore(storeId: number): Promise<ServiceRecord[]> {
+    const services = await this.models.Service.findAll({
+      where: { storeId, active: true },
+      order: [
+        ['name', 'ASC'],
+        ['id', 'ASC'],
+      ],
+    });
+
+    return services.map(toServiceRecord);
+  }
+
+  /**
    * Updates an existing service record.
    *
    * @param id - Service identifier.

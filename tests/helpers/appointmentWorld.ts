@@ -7,6 +7,7 @@ import { InMemoryAppointmentStatusRepository } from './fakeAppointmentStatusRepo
 import { InMemoryClientRepository } from './fakeClientRepository';
 import { InMemoryManicuristDirectory } from './fakeManicuristDirectory';
 import { InMemoryServiceRepository } from './fakeServiceRepository';
+import { InMemoryStoreRepository } from './fakeStoreRepository';
 
 export const FIXED_NOW = new Date('2026-12-20T12:00:00.000Z');
 export const FUTURE_START = new Date('2026-12-21T15:00:00.000Z');
@@ -16,6 +17,7 @@ export interface AppointmentWorld {
   appointmentRepository: InMemoryAppointmentRepository;
   clientRepository: InMemoryClientRepository;
   serviceRepository: InMemoryServiceRepository;
+  storeRepository: InMemoryStoreRepository;
   directory: InMemoryManicuristDirectory;
   clock: () => Date;
   buildApp: (actor?: AuthenticatedActor | null) => Express;
@@ -31,9 +33,12 @@ export function createAppointmentWorld(): AppointmentWorld {
   const appointmentRepository = new InMemoryAppointmentRepository(statusRepository);
   const clientRepository = new InMemoryClientRepository();
   const serviceRepository = new InMemoryServiceRepository();
+  const storeRepository = new InMemoryStoreRepository();
   const directory = new InMemoryManicuristDirectory();
   const clock = (): Date => new Date(FIXED_NOW.getTime());
 
+  storeRepository.seedStore({ id: 1, name: 'Tienda Uno' });
+  storeRepository.seedStore({ id: 2, name: 'Tienda Dos' });
   clientRepository.seedClient({
     id: 1,
     storeId: 1,
@@ -86,6 +91,7 @@ export function createAppointmentWorld(): AppointmentWorld {
     appointmentRepository,
     clientRepository,
     serviceRepository,
+    storeRepository,
     directory,
     clock,
     buildApp: (actor = buildActor()) =>
@@ -94,6 +100,7 @@ export function createAppointmentWorld(): AppointmentWorld {
         statusRepository,
         clientRepository,
         serviceRepository,
+        storeRepository,
         manicuristDirectory: directory,
         clock,
         actor,

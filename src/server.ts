@@ -14,6 +14,8 @@ import { SequelizeClientRepository } from './clients/sequelize.client.repository
 import { loadEnv } from './config/env';
 import { createSequelize } from './database/sequelize';
 import { defineModels } from './models';
+import { SequelizeStoreRepository } from './stores/sequelize.store.repository';
+import { FailClosedStoreManicuristDirectory } from './stores/store-manicurist.directory';
 
 /**
  * Registers graceful shutdown handlers for termination signals.
@@ -66,6 +68,7 @@ async function startServer(): Promise<void> {
   const env = loadEnv();
   const sequelize = createSequelize(env);
   const models = defineModels(sequelize);
+  const storeRepository = new SequelizeStoreRepository(models);
   const clientRepository = new SequelizeClientRepository(models);
   const serviceCategoryRepository = new SequelizeServiceCategoryRepository(models);
   const serviceRepository = new SequelizeServiceRepository(models);
@@ -75,6 +78,7 @@ async function startServer(): Promise<void> {
   const paymentMethodRepository = new SequelizePaymentMethodRepository(models);
   const renderedServiceRepository = new SequelizeRenderedServiceRepository(models);
   const manicuristDirectory = new FailClosedManicuristDirectory();
+  const storeManicuristDirectory = new FailClosedStoreManicuristDirectory();
   const app = createApp({
     env,
     checkDatabase: async () => {
@@ -97,6 +101,7 @@ async function startServer(): Promise<void> {
       statusRepository: appointmentStatusRepository,
       clientRepository,
       serviceRepository,
+      storeRepository,
       manicuristDirectory,
       authenticate: denyUnauthenticated,
     },
@@ -119,6 +124,12 @@ async function startServer(): Promise<void> {
     },
     paymentMethods: {
       repository: paymentMethodRepository,
+      authenticate: denyUnauthenticated,
+    },
+    stores: {
+      repository: storeRepository,
+      serviceRepository,
+      manicuristDirectory: storeManicuristDirectory,
       authenticate: denyUnauthenticated,
     },
   });

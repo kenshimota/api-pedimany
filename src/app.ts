@@ -14,6 +14,7 @@ import type { Env } from './config/env';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { createV1Router } from './routes/v1';
 import type { DatabaseHealthCheck } from './routes/v1/health.routes';
+import type { StoresRouterDependencies } from './stores/store.routes';
 
 const PAYLOAD_LIMIT = '100kb';
 
@@ -28,6 +29,7 @@ export interface AppDependencies {
   renderedServices?: RenderedServicesRouterDependencies;
   paymentStatuses?: PaymentStatusesRouterDependencies;
   paymentMethods?: PaymentMethodsRouterDependencies;
+  stores?: StoresRouterDependencies;
 }
 
 /**
@@ -48,6 +50,7 @@ export function createApp({
   renderedServices,
   paymentStatuses,
   paymentMethods,
+  stores,
 }: AppDependencies): Express {
   const app = express();
 
@@ -68,6 +71,7 @@ export function createApp({
       renderedServices,
       paymentStatuses,
       paymentMethods,
+      stores,
     ),
   );
   app.use(notFoundHandler);
