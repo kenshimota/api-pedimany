@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import type { Express } from 'express';
 import test from 'node:test';
 import request from 'supertest';
 import { buildActor } from './helpers/clientTestApp';
@@ -7,6 +8,85 @@ import { InMemoryPaymentMethodRepository } from './helpers/fakePaymentMethodRepo
 import { InMemoryPaymentStatusRepository } from './helpers/fakePaymentStatusRepository';
 import { InMemoryRenderedServiceRepository } from './helpers/fakeRenderedServiceRepository';
 import { InMemoryStoreVerificationRepository } from './helpers/fakeStoreVerificationRepository';
+
+type AppointmentWorld = ReturnType<typeof createAppointmentWorld>;
+
+interface PreservationFixture {
+  world: AppointmentWorld;
+  app: Express;
+  renderedServiceRepository: InMemoryRenderedServiceRepository;
+  verificationRepository: InMemoryStoreVerificationRepository;
+}
+
+/**
+ * Builds an appointment world with a seeded rendered service and verification repository.
+ *
+ * @returns Fixture with the app, world and in-memory repositories.
+ */
+function buildPreservationFixture(): PreservationFixture {
+  const world = createAppointmentWorld();
+  const client = buildActor({ id: 30, roles: ['client'], storeId: null, clientIds: [1] });
+  const app = world.buildApp(client);
+  const statusRepository = new InMemoryPaymentStatusRepository();
+  const methodRepository = new InMemoryPaymentMethodRepository();
+  const renderedServiceRepository = new InMemoryRenderedServiceRepository(
+    statusRepository,
+    methodRepository,
+  );
+  renderedServiceRepository.seedRenderedService({
+    id: 1,
+    storeId: 1,
+    appointmentId: 1,
+    clientId: 1,
+    serviceId: 1,
+    priceCents: 10000,
+    paymentStatus: 'unpaid',
+  });
+  const verificationRepository = new InMemoryStoreVerificationRepository(world.storeRepository);
+
+  return { world, app, renderedServiceRepository, verificationRepository };
+}
+
+/**
+ * Captures appointment identifiers, statuses and stores for comparison.
+ *
+ * @param world - Appointment test world.
+ * @returns Snapshot of stored appointments.
+ */
+function snapshotAppointments(world: AppointmentWorld) {
+  return [...world.appointmentRepository.records.values()].map((row) => ({
+    id: row.id,
+    status: row.status,
+    storeId: row.storeId,
+  }));
+}
+
+/**
+ * Captures service identifiers, stores and active flags for comparison.
+ *
+ * @param world - Appointment test world.
+ * @returns Snapshot of stored services.
+ */
+function snapshotServices(world: AppointmentWorld) {
+  return [...world.serviceRepository.records.values()].map((row) => ({
+    id: row.id,
+    storeId: row.storeId,
+    active: row.active,
+  }));
+}
+
+/**
+ * Captures client identifiers and stores for comparison.
+ *
+ * @param world - Appointment test world.
+ * @returns Snapshot of stored clients.
+ */
+function snapshotClients(world: AppointmentWorld) {
+  return [...world.clientRepository.records.values()].map((row) => ({
+    id: row.id,
+    storeId: row.storeId,
+  }));
+}
 
 test('unverified stores receive appointment requests and staff appointments normally', async () => {
   const world = createAppointmentWorld();
@@ -45,9 +125,8 @@ test('unverified stores receive appointment requests and staff appointments norm
 });
 
 test('marking a store unverified preserves appointments, services, clients and rendered services', async () => {
-  const world = createAppointmentWorld();
-  const client = buildActor({ id: 30, roles: ['client'], storeId: null, clientIds: [1] });
-  const app = world.buildApp(client);
+  const { world, app, renderedServiceRepository, verificationRepository } =
+    buildPreservationFixture();
   const booking = await request(app).post('/api/v1/appointments').send({
     storeId: 1,
     clientId: 1,
@@ -57,23 +136,6 @@ test('marking a store unverified preserves appointments, services, clients and r
   });
   assert.equal(booking.status, 201);
 
-  const statusRepository = new InMemoryPaymentStatusRepository();
-  const methodRepository = new InMemoryPaymentMethodRepository();
-  const renderedServiceRepository = new InMemoryRenderedServiceRepository(
-    statusRepository,
-    methodRepository,
-  );
-  renderedServiceRepository.seedRenderedService({
-    id: 1,
-    storeId: 1,
-    appointmentId: 1,
-    clientId: 1,
-    serviceId: 1,
-    priceCents: 10000,
-    paymentStatus: 'unpaid',
-  });
-
-  const verificationRepository = new InMemoryStoreVerificationRepository(world.storeRepository);
   const verified = await verificationRepository.applyVerification({
     storeId: 1,
     verificationStatus: 'verified',
@@ -83,20 +145,9 @@ test('marking a store unverified preserves appointments, services, clients and r
   });
   assert.equal(verified?.changed, true);
 
-  const appointmentsBefore = [...world.appointmentRepository.records.values()].map((row) => ({
-    id: row.id,
-    status: row.status,
-    storeId: row.storeId,
-  }));
-  const servicesBefore = [...world.serviceRepository.records.values()].map((row) => ({
-    id: row.id,
-    storeId: row.storeId,
-    active: row.active,
-  }));
-  const clientsBefore = [...world.clientRepository.records.values()].map((row) => ({
-    id: row.id,
-    storeId: row.storeId,
-  }));
+  const appointmentsBefore = snapshotAppointments(world);
+  const servicesBefore = snapshotServices(world);
+  const clientsBefore = snapshotClients(world);
 
   const unverified = await verificationRepository.applyVerification({
     storeId: 1,
@@ -112,29 +163,9 @@ test('marking a store unverified preserves appointments, services, clients and r
   assert.equal(unverified?.store.verifiedByUserId, null);
   assert.equal(unverified?.store.verificationNotes, 'Revisión de existencia');
 
-  assert.deepEqual(
-    [...world.appointmentRepository.records.values()].map((row) => ({
-      id: row.id,
-      status: row.status,
-      storeId: row.storeId,
-    })),
-    appointmentsBefore,
-  );
-  assert.deepEqual(
-    [...world.serviceRepository.records.values()].map((row) => ({
-      id: row.id,
-      storeId: row.storeId,
-      active: row.active,
-    })),
-    servicesBefore,
-  );
-  assert.deepEqual(
-    [...world.clientRepository.records.values()].map((row) => ({
-      id: row.id,
-      storeId: row.storeId,
-    })),
-    clientsBefore,
-  );
+  assert.deepEqual(snapshotAppointments(world), appointmentsBefore);
+  assert.deepEqual(snapshotServices(world), servicesBefore);
+  assert.deepEqual(snapshotClients(world), clientsBefore);
   assert.equal(renderedServiceRepository.records.get(1)?.paymentStatus, 'unpaid');
   assert.equal(renderedServiceRepository.records.get(1)?.priceCents, 10000);
   assert.equal(verificationRepository.events.length, 2);
